@@ -7,10 +7,10 @@ test("buildAgentPayload includes the selected model variant", () => {
     name: "Reviewer",
     instructions: "Review the change.",
     provider: "openai",
-    model: "gpt-5.6-terra",
+    model: "gpt-6.1-terra",
     variant: "high",
     tools: [],
     outputSchema: "",
   };
-  expect(buildAgentPayload(form).model_ref).toBe("openai/gpt-5.6-terra#high");
+  expect(buildAgentPayload(form).model_ref).toBe("openai/gpt-6.1-terra#high");
 });

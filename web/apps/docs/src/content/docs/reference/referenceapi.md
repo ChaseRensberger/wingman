@@ -150,7 +150,7 @@ In `--ephemeral` server mode, only inline agents work.
 {
   "agent": {
     "name": "Assistant",
-    "model_ref": "anthropic/claude-sonnet-5"
+    "model_ref": "anthropic/claude-sonnet-5-5"
   },
   "message": "Explain what an HTTP API does."
 }

@@ -125,7 +125,7 @@ Its stream ends on completion or failure. This example needs OpenAI credentials 
 Import `github.com/chaserensberger/wingman/api` as `api` for event types.
 
 ```go
-modelRef := "openai/gpt-5.6-terra"
+modelRef := "openai/gpt-6.1-terra"
 stream, err := wingman.Run(ctx, client.RunRequest{
 	Agent: &client.AgentSpec{
 		Name:     "Assistant",

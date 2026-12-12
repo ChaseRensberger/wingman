@@ -89,7 +89,7 @@ import (
 )
 
 msg, err := provider.NewClient(nil).Generate(ctx, models.Request{
-  Model: gemini.Model("gemini-3.6-flash"),
+  Model: gemini.Model("gemini-4-hydrogen"),
   Messages: []models.Message{
     models.NewUserText("Explain Wingman in one sentence."),
   },
@@ -280,7 +280,7 @@ function ReliableExecutionSection() {
             <ExecutionRow
               state="02"
               title="Model attempt"
-              detail="anthropic/claude-sonnet-5 · 1,248 tokens"
+              detail="anthropic/claude-sonnet-5-5 · 1,248 tokens"
             />
             <ExecutionRow state="03" title="Tool use" detail="bash · authorized · completed" />
             <ExecutionRow

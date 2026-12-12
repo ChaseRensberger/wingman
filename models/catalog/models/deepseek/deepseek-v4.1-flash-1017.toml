@@ -1,0 +1,5 @@
+lab = "deepseek"
+name = "DeepSeek V4.1 Flash"
+description = "DeepSeek's efficient reasoning model with image support."
+release_date = "2026-10-17"
+last_updated = "2026-10-17"

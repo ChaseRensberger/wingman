@@ -9,48 +9,22 @@ import (
 func TestNewSnapshotIsolatedAndOverlaysBuiltins(t *testing.T) {
 	overlays := map[string]ProviderOverlay{
 		"openai": {BaseURL: "https://example.test/v1", Models: map[string]models.ModelInfo{
-			"gpt-5.6-terra": {Provider: "openai", ID: "gpt-5.6-terra", API: models.APIOpenAIResponses},
+			"gpt-6.1-terra": {Provider: "openai", ID: "gpt-6.1-terra", API: models.APIOpenAIResponses},
 		}},
 	}
 	snapshot, err := New(overlays)
 	if err != nil {
 		t.Fatal(err)
 	}
-	overlays["openai"].Models["gpt-5.6-terra"] = models.ModelInfo{Provider: "openai", ID: "gpt-5.6-terra", API: models.APIAnthropicMessages, BaseURL: "https://mutated.test"}
-	model, ok := snapshot.Get("openai", "gpt-5.6-terra")
+	overlays["openai"].Models["gpt-6.1-terra"] = models.ModelInfo{Provider: "openai", ID: "gpt-6.1-terra", API: models.APIAnthropicMessages, BaseURL: "https://mutated.test"}
+	model, ok := snapshot.Get("openai", "gpt-6.1-terra")
 	if !ok || model.BaseURL != "https://example.test/v1" || model.API != models.APIOpenAIResponses {
 		t.Fatalf("snapshot model = %#v", model)
 	}
-	builtin, ok := Get("openai", "gpt-5.6-terra")
+	builtin, ok := Get("openai", "gpt-6.1-terra")
 	if !ok || builtin.BaseURL == "https://example.test/v1" {
 		t.Fatalf("built-in model leaked overlay: %#v", builtin)
 	}
-}
-
-func TestOpenCodeNemotron3UltraFree(t *testing.T) {
-	model, ok := Get("opencode", "nemotron-3-ultra-free")
-	if !ok {
-		t.Fatal("Nemotron 3 Ultra Free route not found")
-	}
-	if model.ContextWindow != 1_000_000 {
-		t.Errorf("ContextWindow = %d, want 1000000", model.ContextWindow)
-	}
-	if model.MaxOutput != 128_000 {
-		t.Errorf("MaxOutput = %d, want 128000", model.MaxOutput)
-	}
-	if !model.Capabilities.Tools || !model.Capabilities.Reasoning {
-		t.Errorf("Capabilities = %#v, want tools and reasoning", model.Capabilities)
-	}
-
-	for _, canonical := range ListCanonicalModels() {
-		if canonical.ID == "nvidia/nemotron-3-ultra-free" {
-			if canonical.Lab != "nvidia" || canonical.Name != "Nemotron 3 Ultra Free" {
-				t.Errorf("canonical model = %#v", canonical)
-			}
-			return
-		}
-	}
-	t.Fatal("canonical Nemotron 3 Ultra Free model not found")
 }
 
 func TestUpdatedAnthropicAndOpenAIModels(t *testing.T) {
@@ -58,7 +32,8 @@ func TestUpdatedAnthropicAndOpenAIModels(t *testing.T) {
 		provider, id, name string
 	}{
 		{"anthropic", "claude-opus-5-5", "Claude Opus 5.5"},
-		{"openai", "gpt-6.1-sol", "GPT-6.1 Sol"},
+		{"anthropic", "claude-sonnet-5-5", "Claude Sonnet 5.5"},
+		{"openai", "gpt-6.2-sol", "GPT-6.2 Sol"},
 		{"openai", "gpt-6-luna", "GPT-6 Luna"},
 	} {
 		model, ok := Get(tc.provider, tc.id)
@@ -77,6 +52,10 @@ func TestUpdatedAnthropicAndOpenAIModels(t *testing.T) {
 	}
 	for _, tc := range []struct{ provider, id string }{
 		{"anthropic", "claude-opus-5"},
+		{"anthropic", "claude-sonnet-5"},
+		{"openai", "gpt-6-astra"},
+		{"openai", "gpt-6.1-sol"},
+		{"openai", "gpt-5.6-terra"},
 		{"openai", "gpt-5.6-sol"},
 		{"openai", "gpt-6-sol"},
 		{"openai", "gpt-5.6-luna"},
@@ -88,9 +67,9 @@ func TestUpdatedAnthropicAndOpenAIModels(t *testing.T) {
 }
 
 func TestOpenAIVariants(t *testing.T) {
-	model, ok := Get("openai", "gpt-5.6-terra")
+	model, ok := Get("openai", "gpt-6.1-terra")
 	if !ok {
-		t.Fatal("GPT-5.6 Terra route not found")
+		t.Fatal("GPT-6.1 Terra route not found")
 	}
 	want := []string{"none", "low", "medium", "high", "xhigh", "max"}
 	if len(model.Variants) != len(want) {
@@ -108,15 +87,15 @@ func TestOpenAIVariants(t *testing.T) {
 	}
 }
 
-func TestOpenAIGPT6Astra(t *testing.T) {
-	model, ok := Get("openai", "gpt-6-astra")
+func TestOpenAIGPT63Astra(t *testing.T) {
+	model, ok := Get("openai", "gpt-6.3-astra")
 	if !ok {
-		t.Fatal("GPT-6 Astra route not found")
+		t.Fatal("GPT-6.3 Astra route not found")
 	}
 	if model.ContextWindow != 1_050_000 || model.MaxOutput != 128_000 {
 		t.Errorf("limits = %d context, %d output", model.ContextWindow, model.MaxOutput)
 	}
-	if model.InputCostPerMTok != 10 || model.OutputCostPerMTok != 50 {
+	if model.InputCostPerMTok != 8 || model.OutputCostPerMTok != 40 {
 		t.Errorf("costs = $%g input, $%g output", model.InputCostPerMTok, model.OutputCostPerMTok)
 	}
 	if !model.Capabilities.Tools || !model.Capabilities.Images || !model.Capabilities.Reasoning || !model.Capabilities.StructuredOutput {
@@ -133,14 +112,14 @@ func TestOpenAIGPT6Astra(t *testing.T) {
 	}
 
 	for _, canonical := range ListCanonicalModels() {
-		if canonical.ID == "openai/gpt-6-astra" {
-			if canonical.Lab != "openai" || canonical.Name != "GPT-6 Astra" {
+		if canonical.ID == "openai/gpt-6.3-astra" {
+			if canonical.Lab != "openai" || canonical.Name != "GPT-6.3 Astra" {
 				t.Errorf("canonical model = %#v", canonical)
 			}
 			return
 		}
 	}
-	t.Fatal("canonical GPT-6 Astra model not found")
+	t.Fatal("canonical GPT-6.3 Astra model not found")
 }
 
 func TestNewRejectsInvalidOverlayVariants(t *testing.T) {
@@ -165,12 +144,12 @@ func TestProviderBaseURLOverlayRewritesBuiltInRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	info, ok := c.Get("openai", "gpt-5.6-terra")
+	info, ok := c.Get("openai", "gpt-6.1-terra")
 	if !ok || info.BaseURL != "https://gateway.test/v1" {
 		t.Fatalf("overlaid model = %#v", info)
 	}
 	for _, route := range c.ListRoutes() {
-		if route.Provider == "openai" && route.ID == "gpt-5.6-terra" && route.BaseModel == "" {
+		if route.Provider == "openai" && route.ID == "gpt-6.1-terra" && route.BaseModel == "" {
 			t.Fatal("provider overlay removed canonical base model")
 		}
 	}

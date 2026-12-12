@@ -152,9 +152,9 @@ test("formatSessionError explains how to fix a missing working directory", () =>
 
 test("modelRefExists accepts only advertised variants", () => {
   const models = {
-    openai: [{ id: "gpt-5.6-terra", variants: ["low", "high"] }],
+    openai: [{ id: "gpt-6.1-terra", variants: ["low", "high"] }],
   } as Parameters<typeof modelRefExists>[0];
-  expect(modelRefExists(models, "openai/gpt-5.6-terra")).toBe(true);
-  expect(modelRefExists(models, "openai/gpt-5.6-terra#high")).toBe(true);
-  expect(modelRefExists(models, "openai/gpt-5.6-terra#max")).toBe(false);
+  expect(modelRefExists(models, "openai/gpt-6.1-terra")).toBe(true);
+  expect(modelRefExists(models, "openai/gpt-6.1-terra#high")).toBe(true);
+  expect(modelRefExists(models, "openai/gpt-6.1-terra#max")).toBe(false);
 });

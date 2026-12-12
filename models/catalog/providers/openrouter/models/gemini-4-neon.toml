@@ -1,11 +1,11 @@
-id = "google/gemini-3.6-flash"
-base_model = "google/gemini-3.6-flash"
+id = "google/gemini-4-neon"
+base_model = "google/gemini-4-neon"
 provider = "openrouter"
 api = "openai_compatible_chat"
 context_window = 1048576
 max_output = 65536
-input_cost_per_mtok = 1.5
-output_cost_per_mtok = 7.5
+input_cost_per_mtok = 3
+output_cost_per_mtok = 15
 
 [capabilities]
 tools = true

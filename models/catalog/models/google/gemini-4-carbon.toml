@@ -1,0 +1,5 @@
+lab = "google"
+name = "Gemini 4 Carbon"
+description = "Google's reasoning model for complex coding and multimodal tasks."
+release_date = "2026-11-10"
+last_updated = "2026-11-10"

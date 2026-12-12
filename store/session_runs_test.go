@@ -24,7 +24,7 @@ func TestSessionRunsClaimInSequence(t *testing.T) {
 		if _, err := data.AdmitSessionRun(context.Background(), SessionRun{
 			SessionID: "ses_test",
 			Message:   message,
-			Agent:     Agent{ID: "agt_test", ModelRef: "openai/gpt-5.6-terra"},
+			Agent:     Agent{ID: "agt_test", ModelRef: "openai/gpt-6.1-terra"},
 		}); err != nil {
 			t.Fatal(err)
 		}

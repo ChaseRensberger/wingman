@@ -1,14 +1,14 @@
-id = "deepseek/deepseek-v4-pro"
-base_model = "deepseek/deepseek-v4-pro"
+id = "deepseek/deepseek-v4.1-flash-1017"
+base_model = "deepseek/deepseek-v4.1-flash-1017"
 provider = "openrouter"
 api = "openai_compatible_chat"
 context_window = 1048576
 max_output = 384000
-input_cost_per_mtok = 0.435
-output_cost_per_mtok = 0.87
+input_cost_per_mtok = 0.045
+output_cost_per_mtok = 0.25
 
 [capabilities]
 tools = true
-images = false
+images = true
 reasoning = true
 structured_output = true

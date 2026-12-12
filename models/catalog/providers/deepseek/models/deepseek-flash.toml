@@ -1,0 +1,14 @@
+id = "deepseek-flash"
+base_model = "deepseek/deepseek-v4.1-flash-1017"
+provider = "deepseek"
+api = "openai_compatible_chat"
+context_window = 1048576
+max_output = 393216
+input_cost_per_mtok = 0.15
+output_cost_per_mtok = 0.6
+
+[capabilities]
+tools = true
+images = true
+reasoning = true
+structured_output = true

@@ -1,11 +1,11 @@
-id = "gemini-3.6-flash"
-base_model = "google/gemini-3.6-flash"
+id = "gemini-4-carbon"
+base_model = "google/gemini-4-carbon"
 provider = "google"
 api = "gemini_generate"
 context_window = 1048576
-max_output = 65536
-input_cost_per_mtok = 1.5
-output_cost_per_mtok = 7.5
+max_output = 32768
+input_cost_per_mtok = 4
+output_cost_per_mtok = 20
 
 [capabilities]
 tools = true

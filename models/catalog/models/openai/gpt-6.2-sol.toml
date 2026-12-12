@@ -1,0 +1,5 @@
+lab = "openai"
+name = "GPT-6.2 Sol"
+description = "OpenAI's high-performance general model."
+release_date = "2026-11-17"
+last_updated = "2026-11-17"

@@ -1,0 +1,14 @@
+id = "kimi-k3.1-pro"
+base_model = "moonshotai/kimi-k3.1-pro"
+provider = "opencode-go"
+api = "openai_compatible_chat"
+context_window = 1048576
+max_output = 1048576
+input_cost_per_mtok = 2
+output_cost_per_mtok = 10
+
+[capabilities]
+tools = true
+images = true
+reasoning = true
+structured_output = true

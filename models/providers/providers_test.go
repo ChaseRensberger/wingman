@@ -10,23 +10,23 @@ import (
 	"github.com/chaserensberger/wingman/models/providers/opencodego"
 )
 
-func TestOpenCodeGoKimiK3Route(t *testing.T) {
+func TestOpenCodeGoKimiK31ProRoute(t *testing.T) {
 	client := provider.NewClient(map[string]string{opencodego.ID: "test-key"})
 	prepared, err := client.Prepare(context.Background(), models.Request{
-		Model:    opencodego.Model("kimi-k3"),
+		Model:    opencodego.Model("kimi-k3.1-pro"),
 		Messages: []models.Message{models.NewUserText("hello")},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if prepared.URL != "https://opencode.ai/zen/go/v1/chat/completions" {
+	if prepared.URL != "https://opencode.ai/inference/go/openai/v1/chat/completions" {
 		t.Errorf("URL = %q", prepared.URL)
 	}
 	if prepared.API != models.APIOpenAICompatible {
 		t.Errorf("API = %q, want %q", prepared.API, models.APIOpenAICompatible)
 	}
-	if prepared.Body["model"] != "kimi-k3" {
-		t.Errorf("model = %v, want kimi-k3", prepared.Body["model"])
+	if prepared.Body["model"] != "kimi-k3.1-pro" {
+		t.Errorf("model = %v, want kimi-k3.1-pro", prepared.Body["model"])
 	}
 }
 
@@ -35,7 +35,7 @@ func TestOpenAIOAuthUsesCodexRoute(t *testing.T) {
 		openai.ID: {Type: "oauth", Access: "access", Refresh: "refresh", ExpiresAt: 1},
 	}, nil)
 	prepared, err := client.Prepare(context.Background(), models.Request{
-		Model:    openai.Model("gpt-5.6-terra"),
+		Model:    openai.Model("gpt-6.1-terra"),
 		Messages: []models.Message{models.NewUserText("hello")},
 		HTTP:     models.HTTPOptions{Body: map[string]any{"store": true}},
 	})
@@ -56,7 +56,7 @@ func TestOpenAIOAuthUsesCodexRoute(t *testing.T) {
 func TestClientReportsOpenAIReasoningSummaryLowering(t *testing.T) {
 	client := provider.NewClient(map[string]string{openai.ID: "test-key"})
 	opts := client.LoweredOptions(context.Background(), models.Request{
-		Model:        openai.Model("gpt-5.6-terra"),
+		Model:        openai.Model("gpt-6.1-terra"),
 		Capabilities: models.Capabilities{Thinking: true},
 	})
 	if !opts.ReasoningSummaryAuto {
@@ -67,7 +67,7 @@ func TestClientReportsOpenAIReasoningSummaryLowering(t *testing.T) {
 func TestOpenAIVariantPrepare(t *testing.T) {
 	client := provider.NewClient(map[string]string{openai.ID: "test-key"})
 	prepared, err := client.Prepare(context.Background(), models.Request{
-		Model:        models.ModelRef{Provider: "openai", ID: "gpt-5.6-terra", Variant: "high"},
+		Model:        models.ModelRef{Provider: "openai", ID: "gpt-6.1-terra", Variant: "high"},
 		Capabilities: models.Capabilities{Thinking: true},
 	})
 	if err != nil {
@@ -77,12 +77,12 @@ func TestOpenAIVariantPrepare(t *testing.T) {
 	if !ok || reasoning["summary"] != "auto" || reasoning["effort"] != "high" {
 		t.Fatalf("reasoning = %#v", prepared.Body["reasoning"])
 	}
-	if prepared.Model.Ref() != "openai/gpt-5.6-terra#high" {
+	if prepared.Model.Ref() != "openai/gpt-6.1-terra#high" {
 		t.Fatalf("model ref = %q", prepared.Model.Ref())
 	}
 
 	_, err = client.Prepare(context.Background(), models.Request{
-		Model: models.ModelRef{Provider: "openai", ID: "gpt-5.6-terra", Variant: "ultra"},
+		Model: models.ModelRef{Provider: "openai", ID: "gpt-6.1-terra", Variant: "ultra"},
 	})
 	if err == nil {
 		t.Fatal("unknown variant succeeded")
@@ -214,7 +214,7 @@ func TestRegistryProviderBaseURLOverridesBuiltInModelRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	prepared, err := registry.NewClient(map[string]string{openai.ID: "key"}).Prepare(context.Background(), models.Request{
-		Model: openai.Model("gpt-5.6-terra"), Messages: []models.Message{models.NewUserText("hello")},
+		Model: openai.Model("gpt-6.1-terra"), Messages: []models.Message{models.NewUserText("hello")},
 	})
 	if err != nil {
 		t.Fatal(err)

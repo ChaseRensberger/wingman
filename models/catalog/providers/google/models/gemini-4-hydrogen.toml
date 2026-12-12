@@ -1,11 +1,11 @@
-id = "gemini-3.1-pro-preview"
-base_model = "google/gemini-3.1-pro-preview"
+id = "gemini-4-hydrogen"
+base_model = "google/gemini-4-hydrogen"
 provider = "google"
 api = "gemini_generate"
 context_window = 1048576
 max_output = 65536
-input_cost_per_mtok = 2
-output_cost_per_mtok = 12
+input_cost_per_mtok = 1.5
+output_cost_per_mtok = 7.5
 
 [capabilities]
 tools = true

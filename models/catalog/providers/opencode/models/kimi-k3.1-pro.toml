@@ -1,9 +1,9 @@
-id = "anthropic/claude-sonnet-5"
-base_model = "anthropic/claude-sonnet-5"
-provider = "openrouter"
+id = "kimi-k3.1-pro"
+base_model = "moonshotai/kimi-k3.1-pro"
+provider = "opencode"
 api = "openai_compatible_chat"
-context_window = 1000000
-max_output = 128000
+context_window = 1048576
+max_output = 1048576
 input_cost_per_mtok = 2
 output_cost_per_mtok = 10
 

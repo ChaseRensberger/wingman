@@ -6,7 +6,7 @@ description: "Connect provider accounts and route model requests."
 # Providers
 
 A provider is a service that runs models. Wingman includes Anthropic, DeepSeek, Google Gemini, OpenAI, OpenCode Zen, OpenCode Go, and OpenRouter.
-Select a model with a reference such as `openai/gpt-5.6-terra`. See [Models](/configure/models).
+Select a model with a reference such as `openai/gpt-6.1-terra`. See [Models](/configure/models).
 
 ## Save credentials
 
@@ -106,4 +106,4 @@ See [Configuration Schema](/reference/config-schema#provider) for route fields a
 
 The [example configuration](https://github.com/chaserensberger/wingman/blob/main/wingman.example.json) routes OpenAI and Anthropic through exe.dev without provider keys.
 The Anthropic gateway base URL is `http://169.254.169.254/gateway/llm/anthropic/v1`.
-These addresses work inside exe.dev boxes. Keep normal references such as `openai/gpt-5.6-terra` and `anthropic/claude-sonnet-5`.
+These addresses work inside exe.dev boxes. Keep normal references such as `openai/gpt-6.1-terra` and `anthropic/claude-sonnet-5-5`.

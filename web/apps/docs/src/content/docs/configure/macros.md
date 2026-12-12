@@ -21,7 +21,7 @@ For example, create `.wingman/macros/review.md`:
 ---
 description: Review a change for errors and missing tests.
 agent: agt_reviewer
-model: openai/gpt-5.6-terra
+model: openai/gpt-6.1-terra
 ---
 
 Review $ARGUMENTS. Report errors first, then missing tests.

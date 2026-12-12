@@ -29,7 +29,7 @@ import (
 func main() {
 	client := provider.NewClient(nil)
 	message, err := client.Generate(context.Background(), models.Request{
-		Model: openai.Model("gpt-5.6-terra"),
+		Model: openai.Model("gpt-6.1-terra"),
 		Messages: []models.Message{{
 			Role: models.RoleUser,
 			Content: models.Content{models.TextPart{Text: "Explain what an HTTP API does."}},

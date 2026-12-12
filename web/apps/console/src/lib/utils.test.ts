@@ -13,8 +13,8 @@ describe("model refs", () => {
   });
 
   test("builds default and named variant refs", () => {
-    expect(buildModelRef("openai", "gpt-5.6-terra", null)).toBe("openai/gpt-5.6-terra");
-    expect(buildModelRef("openai", "gpt-5.6-terra", "high")).toBe("openai/gpt-5.6-terra#high");
+    expect(buildModelRef("openai", "gpt-6.1-terra", null)).toBe("openai/gpt-6.1-terra");
+    expect(buildModelRef("openai", "gpt-6.1-terra", "high")).toBe("openai/gpt-6.1-terra#high");
   });
 });
 

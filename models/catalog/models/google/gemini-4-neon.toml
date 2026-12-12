@@ -1,0 +1,5 @@
+lab = "google"
+name = "Gemini 4 Neon"
+description = "Google's reasoning model for coding and knowledge work."
+release_date = "2026-11-18"
+last_updated = "2026-11-18"

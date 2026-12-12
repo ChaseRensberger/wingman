@@ -14,7 +14,7 @@ wingman api createAgent -d '{
         "name": "Builder",
         "instructions": "You are a pragmatic software engineer. Make small, correct changes.",
         "tools": ["read", "grep", "glob", "write", "edit", "bash"],
-        "model_ref": "anthropic/claude-sonnet-5"
+        "model_ref": "anthropic/claude-sonnet-5-5"
       }'
 ```
 

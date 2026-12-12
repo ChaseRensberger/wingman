@@ -1,0 +1,5 @@
+lab = "google"
+name = "Gemini 4 Hydrogen"
+description = "Google's fast model for everyday coding and tool use."
+release_date = "2026-11-12"
+last_updated = "2026-11-12"

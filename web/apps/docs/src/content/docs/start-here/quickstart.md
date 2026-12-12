@@ -77,7 +77,7 @@ AGENT_ID=$(wingman api createAgent -d '{
     "name": "Quickstart Assistant",
     "instructions": "You are concise and helpful.",
     "tools": ["read", "glob", "grep"],
-    "model_ref": "anthropic/claude-sonnet-5"
+    "model_ref": "anthropic/claude-sonnet-5-5"
   }' | jq -r .id)
 
 printf 'agent: %s\n' "$AGENT_ID"

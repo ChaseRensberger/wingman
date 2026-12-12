@@ -104,7 +104,7 @@ Each message selects its agent and model:
 ```json
 {
   "agent_id": "agt_...",
-  "model_ref": "anthropic/claude-sonnet-5",
+  "model_ref": "anthropic/claude-sonnet-5-5",
   "message": "Use the stronger model for this turn."
 }
 ```
@@ -238,7 +238,7 @@ wingman api runAgent -d '{
       "name": "One-shot Assistant",
       "instructions": "Be concise.",
       "tools": ["webfetch"],
-      "model_ref": "anthropic/claude-sonnet-5"
+      "model_ref": "anthropic/claude-sonnet-5-5"
     },
     "message": "Explain Wingman in one paragraph."
   }'

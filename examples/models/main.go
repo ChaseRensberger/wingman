@@ -17,14 +17,14 @@ import (
 func main() {
 	client := provider.NewClient(nil)
 	// automatic model resolution
-	model := opencode.Model("claude-sonnet-5")
+	model := opencode.Model("claude-sonnet-5-5")
 	run(context.Background(), client, model)
 
 	anthropicClient := provider.NewClient(map[string]string{
 		"anthropic": os.Getenv("ANTHROPIC_API_KEY"),
 	})
 	// direct provider model resolution
-	model = anthropic.Model("claude-sonnet-5")
+	model = anthropic.Model("claude-sonnet-5-5")
 	run(context.Background(), anthropicClient, model)
 }
 

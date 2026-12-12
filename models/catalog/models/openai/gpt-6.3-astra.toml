@@ -1,5 +1,5 @@
 lab = "openai"
-name = "GPT-6 Astra"
+name = "GPT-6.3 Astra"
 description = "OpenAI's flagship model for complex end-to-end work."
-release_date = "2026-09"
-last_updated = "2026-09"
+release_date = "2026-12-11"
+last_updated = "2026-12-11"

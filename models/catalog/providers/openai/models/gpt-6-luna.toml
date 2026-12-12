@@ -4,8 +4,8 @@ provider = "openai"
 api = "openai_responses"
 context_window = 1050000
 max_output = 128000
-input_cost_per_mtok = 1
-output_cost_per_mtok = 6
+input_cost_per_mtok = 0.1
+output_cost_per_mtok = 0.5
 
 [capabilities]
 tools = true

@@ -1,17 +1,21 @@
-id = "gpt-6-astra"
-base_model = "openai/gpt-6-astra"
+id = "gpt-6.1-terra"
+base_model = "openai/gpt-6.1-terra"
 provider = "openai"
 api = "openai_responses"
 context_window = 1050000
 max_output = 128000
-input_cost_per_mtok = 10
-output_cost_per_mtok = 50
+input_cost_per_mtok = 1
+output_cost_per_mtok = 5
 
 [capabilities]
 tools = true
 images = true
 reasoning = true
 structured_output = true
+
+[[variants]]
+id = "none"
+provider_options = { reasoning = { effort = "none" } }
 
 [[variants]]
 id = "low"

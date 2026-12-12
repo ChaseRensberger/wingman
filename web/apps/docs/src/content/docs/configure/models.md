@@ -14,13 +14,13 @@ provider/model
 Examples:
 
 ```text
-anthropic/claude-sonnet-5
-openai/gpt-5.6-terra
-google/gemini-3.6-flash
-openrouter/moonshotai/kimi-k2.7-code
+anthropic/claude-sonnet-5-5
+openai/gpt-6.1-terra
+google/gemini-4-hydrogen
+openrouter/moonshotai/kimi-k3.1-pro
 deepseek/deepseek-v4-pro
-opencode/claude-sonnet-5
-opencode-go/kimi-k3
+opencode/claude-sonnet-5-5
+opencode-go/kimi-k3.1-pro
 ```
 
 ## Model Variants
@@ -28,15 +28,15 @@ opencode-go/kimi-k3
 A variant is a named model configuration. Add `#variant` to select one:
 
 ```text
-openai/gpt-5.6-terra#high
+openai/gpt-6.1-terra#high
 ```
 
 The catalog lists the valid variants for each route. Wingman returns an error
 before the provider call when a selected variant is not available.
 
-The catalog supports `none`, `low`, `medium`, `high`, `xhigh`,
-and `max` for the built-in OpenAI GPT-5.6 routes. These names select OpenAI
-reasoning-effort values. They do not specify a fixed token count or latency.
+All built-in OpenAI routes support `low`, `medium`, `high`, `xhigh`, and `max`.
+Terra and Luna also support `none`. These variants set reasoning effort, not a
+fixed token count or latency.
 
 In the Go model library, request provider options and final HTTP values can override a variant.
 The full model reference, including the variant, remains in the model-call record.
@@ -61,7 +61,7 @@ Agents can have a default `model_ref`:
   "name": "Assistant",
   "instructions": "Be concise and helpful.",
   "tools": ["read", "glob", "grep"],
-  "model_ref": "anthropic/claude-sonnet-5"
+  "model_ref": "anthropic/claude-sonnet-5-5"
 }
 ```
 
@@ -78,7 +78,7 @@ Message requests can override the agent model for one turn:
 ```json
 {
   "agent_id": "agt_...",
-  "model_ref": "openai/gpt-5.6-terra",
+  "model_ref": "openai/gpt-6.1-terra",
   "message": "Use this model for this turn."
 }
 ```

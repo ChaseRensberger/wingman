@@ -117,7 +117,7 @@ It throws `StreamError` if the response is not SSE or ends before `done` or `err
 const controller = new AbortController();
 for await (const result of client.run.stream(
   {
-    agent: { name: "Assistant", model_ref: "openai/gpt-5.6-terra" },
+    agent: { name: "Assistant", model_ref: "openai/gpt-6.1-terra" },
     message: "Explain what an HTTP API does.",
   },
   { signal: controller.signal },

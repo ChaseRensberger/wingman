@@ -1,0 +1,5 @@
+lab = "openai"
+name = "GPT-6.1 Terra"
+description = "OpenAI's large reasoning and agent model."
+release_date = "2026-10-26"
+last_updated = "2026-10-26"

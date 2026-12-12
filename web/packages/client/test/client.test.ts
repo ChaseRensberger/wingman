@@ -366,7 +366,7 @@ test("stream requests reject non-SSE responses", async () => {
   });
 
   await expect(
-    client.run.stream({ model_ref: "openai/gpt-5.6-terra", message: "hello" }).next(),
+    client.run.stream({ model_ref: "openai/gpt-6.1-terra", message: "hello" }).next(),
   ).rejects.toMatchObject({
     name: "StreamError",
     code: "invalid_stream",
@@ -385,7 +385,7 @@ test("run streams require a terminal event", async () => {
   await expect(
     Array.fromAsync(
       client.run.stream({
-        model_ref: "openai/gpt-5.6-terra",
+        model_ref: "openai/gpt-6.1-terra",
         message: "hello",
       }),
     ),
@@ -575,7 +575,7 @@ test("stream requests expose API errors", async () => {
       ),
   });
   await expect(
-    client.run.stream({ model_ref: "openai/gpt-5.6-terra", message: "hello" }).next(),
+    client.run.stream({ model_ref: "openai/gpt-6.1-terra", message: "hello" }).next(),
   ).rejects.toMatchObject({
     name: "APIError",
     status: 401,

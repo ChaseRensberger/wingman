@@ -82,7 +82,7 @@ Add that name to an agent's `tools` list:
 {
   "name": "Company Researcher",
   "instructions": "Use the company search tool when it helps answer the request.",
-  "model_ref": "anthropic/claude-sonnet-5",
+  "model_ref": "anthropic/claude-sonnet-5-5",
   "tools": ["company_tools_search"]
 }
 ```

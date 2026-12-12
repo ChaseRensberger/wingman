@@ -1,0 +1,14 @@
+id = "google/gemini-4-carbon"
+base_model = "google/gemini-4-carbon"
+provider = "openrouter"
+api = "openai_compatible_chat"
+context_window = 1048576
+max_output = 65536
+input_cost_per_mtok = 4
+output_cost_per_mtok = 20
+
+[capabilities]
+tools = true
+images = true
+reasoning = true
+structured_output = true
