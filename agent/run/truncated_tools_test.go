@@ -13,6 +13,26 @@ import (
 	"github.com/chaserensberger/wingman/tool"
 )
 
+func TestRejectedResponseCannotExecuteTools(t *testing.T) {
+	for _, reason := range []models.FinishReason{models.FinishReasonBlocked, models.FinishReasonError} {
+		t.Run(string(reason), func(t *testing.T) {
+			var executions atomic.Int32
+			client := &modelCallTestClient{stream: func(context.Context, models.Request) (*models.EventStream[models.StreamPart, *models.Message], error) {
+				return completedStream(models.Message{Role: models.RoleAssistant, FinishReason: reason, Content: models.Content{models.ToolCallPart{CallID: "c", Name: "write", Input: map[string]any{}}}}), nil
+			}}
+			_, err := Run(t.Context(), Config{Client: client, Model: testModel, MaxSteps: 1, Tools: []tool.Tool{
+				tool.NewFuncTool("write", "write", tool.Definition{Name: "write", InputSchema: tool.InputSchema{Type: "object"}}, func(context.Context, tool.Invocation) (tool.Result, error) {
+					executions.Add(1)
+					return tool.Result{}, nil
+				}),
+			}})
+			if err != nil || executions.Load() != 0 {
+				t.Fatal(err, executions.Load())
+			}
+		})
+	}
+}
+
 func TestTruncatedResponseDeclinesEntireToolBatch(t *testing.T) {
 	for _, mode := range []ToolExecutionMode{ToolExecutionParallel, ToolExecutionSequential} {
 		for _, source := range []string{"message", "finish_part", "recovery", "authorized_recovery"} {

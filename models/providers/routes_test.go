@@ -27,6 +27,8 @@ func TestProviderRoutesOnWire(t *testing.T) {
 			`{"model":"test","stream":true,"messages":[{"role":"user","content":[{"type":"text","text":"hello"}]}],"system":[{"type":"text","text":"system"}],"max_tokens":17,"temperature":0.2,"top_p":0.8}`},
 		{"gemini", models.APIGeminiGenerate, "/models/test:streamGenerateContent", "X-Goog-Api-Key", "key", `{"candidates":[{"finishReason":"STOP"}]}`,
 			`{"contents":[{"role":"user","parts":[{"text":"hello"}]}],"systemInstruction":{"parts":[{"text":"system"}]},"generationConfig":{"maxOutputTokens":17,"temperature":0.2,"topP":0.8}}`},
+		{"interactions", models.APIGoogleInteractions, "/interactions", "X-Goog-Api-Key", "key", `{"event_type":"interaction.completed","interaction":{"status":"completed"}}`,
+			`{"model":"test","input":[{"type":"user_input","content":[{"type":"text","text":"hello"}]}],"stream":true,"store":false,"system_instruction":"system","generation_config":{"max_output_tokens":17,"temperature":0.2,"top_p":0.8}}`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			for _, mode := range []string{"default", "custom auth", "no auth"} {

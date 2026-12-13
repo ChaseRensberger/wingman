@@ -1,7 +1,9 @@
 package protocols
 
 import (
+	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/chaserensberger/wingman/models"
@@ -19,8 +21,36 @@ func (Responses) LoweredOptions(req models.Request) models.LoweredOptions {
 	return models.LoweredOptions{ReasoningSummaryAuto: req.Capabilities.Thinking}
 }
 
+func freeformField(tool models.ToolDef) string {
+	var schema struct {
+		Type       string
+		Properties map[string]struct{ Type string }
+		Required   []string
+	}
+	data, err := json.Marshal(tool.InputSchema)
+	if err != nil || json.Unmarshal(data, &schema) != nil || schema.Type != "object" || len(schema.Properties) != 1 || len(schema.Required) != 1 {
+		return ""
+	}
+	field := schema.Required[0]
+	if schema.Properties[field].Type != "string" {
+		return ""
+	}
+	return field
+}
+
 // Body converts a common request into a Responses request.
 func (Responses) Body(info models.ModelInfo, req models.Request) (map[string]any, error) {
+	custom := map[string]bool{}
+	freeform := map[string]string{}
+	for _, tool := range req.Tools {
+		if tool.Freeform {
+			field := freeformField(tool)
+			if field == "" {
+				return nil, fmt.Errorf("freeform tool %q requires exactly one required string parameter", tool.Name)
+			}
+			freeform[tool.Name] = field
+		}
+	}
 	input := make([]any, 0, len(req.Messages)+1)
 	if req.System != "" {
 		input = append(input, map[string]any{"role": "system", "content": req.System})
@@ -42,19 +72,34 @@ func (Responses) Body(info models.ModelInfo, req models.Request) (map[string]any
 			input = append(input, map[string]any{"role": "user", "content": content})
 		case models.RoleAssistant:
 			texts := []any{}
+			phase := ""
 			flushText := func() {
 				if len(texts) > 0 {
-					input = append(input, map[string]any{"role": "assistant", "content": texts})
+					item := map[string]any{"role": "assistant", "content": texts}
+					if phase != "" {
+						item["phase"] = phase
+					}
+					input = append(input, item)
 					texts = nil
 				}
 			}
 			for _, part := range msg.Content {
 				switch p := part.(type) {
 				case models.TextPart:
+					meta, _ := p.ProviderMetadata["openai"].(map[string]any)
+					next, _ := meta["phase"].(string)
+					if next != phase {
+						flushText()
+						phase = next
+					}
 					texts = append(texts, map[string]any{"type": "output_text", "text": p.Text})
 				case models.ReasoningPart:
 					flushText()
 					metadata, _ := p.ProviderMetadata["openai"].(map[string]any)
+					if metadata["compaction"] == true && p.Encrypted != "" {
+						input = append(input, map[string]any{"type": "compaction", "encrypted_content": p.Encrypted})
+						continue
+					}
 					if id, _ := metadata["item_id"].(string); id == "" || p.Encrypted == "" || metadata["reasoning_encrypted_content"] != p.Encrypted {
 						continue
 					}
@@ -65,6 +110,21 @@ func (Responses) Body(info models.ModelInfo, req models.Request) (map[string]any
 					input = append(input, map[string]any{"type": "reasoning", "summary": summary, "encrypted_content": p.Encrypted})
 				case models.ToolCallPart:
 					flushText()
+					meta, _ := p.ProviderMetadata["openai"].(map[string]any)
+					if field := freeform[p.Name]; meta["custom"] == true || field != "" {
+						if saved, _ := meta["field"].(string); saved != "" {
+							field = saved
+						} else if field == "" {
+							field = "input"
+						}
+						raw, ok := p.Input[field].(string)
+						if !ok {
+							return nil, fmt.Errorf("freeform tool %q requires string input %q", p.Name, field)
+						}
+						custom[p.CallID] = true
+						input = append(input, map[string]any{"type": "custom_tool_call", "call_id": p.CallID, "name": p.Name, "input": raw})
+						continue
+					}
 					input = append(input, map[string]any{"type": "function_call", "call_id": p.CallID, "name": p.Name, "arguments": encodeJSON(p.Input)})
 				}
 			}
@@ -91,7 +151,11 @@ func (Responses) Body(info models.ModelInfo, req models.Request) (map[string]any
 					}
 					output = parts
 				}
-				input = append(input, map[string]any{"type": "function_call_output", "call_id": result.CallID, "output": output})
+				kind := "function_call_output"
+				if custom[result.CallID] {
+					kind = "custom_tool_call_output"
+				}
+				input = append(input, map[string]any{"type": kind, "call_id": result.CallID, "output": output})
 			}
 		}
 	}
@@ -100,9 +164,16 @@ func (Responses) Body(info models.ModelInfo, req models.Request) (map[string]any
 		body["reasoning"] = map[string]any{"summary": "auto"}
 		body["include"] = []string{"reasoning.encrypted_content"}
 	}
+	if req.Generation.ReasoningEffort != "" {
+		body = route.Overlay(body, map[string]any{"reasoning": map[string]any{"effort": req.Generation.ReasoningEffort}})
+	}
 	if len(req.Tools) > 0 {
 		tools := []any{}
 		for _, tool := range req.Tools {
+			if tool.Freeform {
+				tools = append(tools, map[string]any{"type": "custom", "name": tool.Name, "description": tool.Description})
+				continue
+			}
 			tools = append(tools, map[string]any{"type": "function", "name": tool.Name, "description": tool.Description, "parameters": tool.InputSchema})
 		}
 		body["tools"] = tools
@@ -112,7 +183,11 @@ func (Responses) Body(info models.ModelInfo, req models.Request) (map[string]any
 	case models.ToolChoiceNone, models.ToolChoiceRequired:
 		body["tool_choice"] = string(req.ToolChoice)
 	default:
-		body["tool_choice"] = map[string]any{"type": "function", "name": string(req.ToolChoice)}
+		kind := "function"
+		if freeform[string(req.ToolChoice)] != "" {
+			kind = "custom"
+		}
+		body["tool_choice"] = map[string]any{"type": kind, "name": string(req.ToolChoice)}
 	}
 	format := outputFormat(req)
 	if format.Type != "" {
@@ -123,6 +198,7 @@ func (Responses) Body(info models.ModelInfo, req models.Request) (map[string]any
 		body["text"] = map[string]any{"format": value}
 	}
 	addGeneration(body, req, "max_output_tokens")
+	delete(body, "stop")
 	return body, nil
 }
 
@@ -133,19 +209,42 @@ func (Responses) NewParser(info models.ModelInfo) route.Parser {
 
 type responsesParser struct {
 	state
+	freeform  map[string]string
+	slots     map[int]string
+	phases    map[string]string
+	refused   bool
 	arguments map[string]*strings.Builder
 	calls     map[string]string
 }
+
+func (p *responsesParser) SetTools(tools []models.ToolDef) {
+	for _, tool := range tools {
+		if tool.Freeform {
+			if p.freeform == nil {
+				p.freeform = map[string]string{}
+			}
+			p.freeform[tool.Name] = freeformField(tool)
+		}
+	}
+}
+
+type responseContent struct{ Type, Text, Refusal string }
 type responsesEvent struct {
-	Type         string `json:"type"`
-	Delta        string `json:"delta"`
-	ItemID       string `json:"item_id"`
-	ContentIndex int    `json:"content_index"`
-	Part         struct {
-		Type string `json:"type"`
-		Text string `json:"text"`
-	} `json:"part"`
-	Item struct {
+	Error         json.RawMessage
+	Status        any
+	StatusCode    any  `json:"status_code"`
+	OutputIndex   *int `json:"output_index"`
+	Text, Refusal string
+	Type          string          `json:"type"`
+	Delta         string          `json:"delta"`
+	ItemID        string          `json:"item_id"`
+	ContentIndex  int             `json:"content_index"`
+	Part          responseContent `json:"part"`
+	Item          struct {
+		Phase            string
+		Input            *string
+		Content          []responseContent
+		Summary          []responseContent
 		Type             string `json:"type"`
 		ID               string `json:"id"`
 		CallID           string `json:"call_id"`
@@ -171,6 +270,50 @@ type responsesEvent struct {
 	} `json:"response"`
 }
 
+func reasoningText(parts []responseContent, kind string) string {
+	var texts []string
+	for _, part := range parts {
+		if part.Type == kind && part.Text != "" {
+			texts = append(texts, part.Text)
+		}
+	}
+	return strings.Join(texts, "\n\n")
+}
+
+func (p *responsesParser) reconcile(kind, id, text string) {
+	b := p.block(kind, id)
+	if b.text.String() == text {
+		return
+	}
+	if b.text.Len() == 0 {
+		if kind == "text" {
+			p.textDelta(id, text)
+		} else {
+			p.reasoningDelta(id, text)
+		}
+		return
+	}
+	b.text.Reset()
+	b.text.WriteString(text)
+	b.replacement = &text
+}
+
+func (p *responsesParser) responseText(item string, index int, text string, done bool) {
+	id := responsesTextID(item, index)
+	if done && text == "" && p.blockByID["text:"+id] == nil {
+		return
+	}
+	block := p.block("text", id)
+	if phase := p.phases[item]; phase != "" {
+		block.metadata = models.Meta{"openai": map[string]any{"phase": phase}}
+	}
+	if done {
+		p.reconcile("text", id, text)
+		return
+	}
+	p.textDelta(id, text)
+}
+
 func (p *responsesParser) Step(frame route.Frame) ([]models.StreamPart, error) {
 	p.parts = nil
 	if frame.Data == "[DONE]" {
@@ -180,33 +323,76 @@ func (p *responsesParser) Step(frame route.Frame) ([]models.StreamPart, error) {
 	if err := p.decode(frame.Data, &event); err != nil {
 		return nil, err
 	}
+	if event.Type == "" && len(event.Error) != 0 && string(event.Error) != "null" {
+		event.Type = "error"
+	}
+	if event.OutputIndex != nil {
+		index := *event.OutputIndex
+		if event.Type == "response.output_item.added" && event.Item.ID != "" {
+			if p.slots == nil {
+				p.slots = map[int]string{}
+			}
+			p.slots[index] = event.Item.ID
+		}
+		if event.Item.ID == "" {
+			event.Item.ID = p.slots[index]
+		}
+		if event.ItemID == "" {
+			event.ItemID = p.slots[index]
+		}
+	}
+	if phase := event.Item.Phase; phase == "commentary" || phase == "final_answer" {
+		if p.phases == nil {
+			p.phases = map[string]string{}
+		}
+		p.phases[event.Item.ID] = phase
+	}
 	switch event.Type {
 	case "response.failed", "error":
+		for _, v := range []any{event.StatusCode, event.Status} {
+			if status, err := strconv.Atoi(fmt.Sprint(v)); err == nil && status >= 400 && status < 600 {
+				return nil, models.ClassifyProviderFailure(p.info.Provider, status, frame.Data)
+			}
+		}
 		return nil, models.ClassifyProviderFailure(p.info.Provider, 0, frame.Data)
 	case "response.output_item.added":
 		switch item := event.Item; item.Type {
 		case "reasoning":
 			p.block("reasoning", responsesReasoningID(item.ID))
-		case "function_call":
+		case "function_call", "custom_tool_call":
+			if item.ID == "" || item.CallID == "" || p.arguments[item.ID] != nil || p.blockByID["tool:"+item.CallID] != nil {
+				return nil, p.invalid("invalid Responses tool identity", nil)
+			}
 			p.calls[item.ID] = item.CallID
 			p.arguments[item.ID] = &strings.Builder{}
 			p.toolStart(item.CallID, item.Name, nil)
 		}
-	case "response.content_part.added":
-		if event.Part.Type == "output_text" {
-			id := responsesTextID(event.ItemID, event.ContentIndex)
-			p.block("text", id)
-			p.textDelta(id, event.Part.Text)
+	case "response.content_part.added", "response.content_part.done":
+		if event.Part.Type == "output_text" || event.Part.Type == "refusal" {
+			done := event.Type == "response.content_part.done"
+			if event.Part.Type == "refusal" {
+				p.refused = true
+			}
+			if b := p.blockByID["text:"+responsesTextID(event.ItemID, event.ContentIndex)]; !done || b == nil || b.text.Len() == 0 {
+				p.responseText(event.ItemID, event.ContentIndex, event.Part.Text+event.Part.Refusal, done)
+			}
 		}
-	case "response.output_text.delta":
-		p.textDelta(responsesTextID(event.ItemID, event.ContentIndex), event.Delta)
-	case "response.content_part.done":
-		if event.Part.Type == "output_text" {
-			p.endBlock("text", responsesTextID(event.ItemID, event.ContentIndex))
+	case "response.output_text.delta", "response.refusal.delta", "response.output_text.done", "response.refusal.done":
+		if strings.HasPrefix(event.Type, "response.refusal.") {
+			p.refused = true
+		}
+		done := strings.HasSuffix(event.Type, ".done")
+		if b := p.blockByID["text:"+responsesTextID(event.ItemID, event.ContentIndex)]; !done || b == nil || b.text.Len() == 0 {
+			p.responseText(event.ItemID, event.ContentIndex, event.Delta+event.Text+event.Refusal, done)
+		}
+	case "response.reasoning_summary_text.done", "response.reasoning_text.done":
+		id := responsesReasoningID(event.ItemID)
+		if b := p.blockByID["reasoning:"+id]; b == nil || b.text.Len() == 0 {
+			p.reasoningDelta(id, event.Text)
 		}
 	case "response.reasoning_text.delta", "response.reasoning_summary.delta", "response.reasoning_summary_text.delta":
 		p.reasoningDelta(responsesReasoningID(event.ItemID), event.Delta)
-	case "response.function_call_arguments.delta":
+	case "response.function_call_arguments.delta", "response.custom_tool_call_input.delta":
 		if event.ItemID == "" {
 			break
 		}
@@ -219,8 +405,72 @@ func (p *responsesParser) Step(frame route.Frame) ([]models.StreamPart, error) {
 		}
 	case "response.output_item.done":
 		item := event.Item
+		if item.Type == "function_call" || item.Type == "custom_tool_call" {
+			if id := p.calls[item.ID]; id != "" {
+				if item.CallID != "" && item.CallID != id {
+					return nil, p.invalid("changed Responses call ID", nil)
+				}
+				item.CallID = id
+				if item.Name == "" {
+					item.Name = p.blockByID["tool:"+id].call.Name
+				}
+			}
+			if item.CallID == "" || item.Name == "" {
+				return nil, p.invalid("missing Responses tool identity", nil)
+			}
+			if b := p.blockByID["tool:"+item.CallID]; b != nil && b.closed {
+				return nil, p.invalid("duplicate Responses tool call", nil)
+			}
+		}
+		if item.Type == "message" {
+			for i, c := range item.Content {
+				if c.Type != "output_text" && c.Type != "refusal" {
+					continue
+				}
+				if c.Type == "refusal" {
+					p.refused = true
+				}
+				p.responseText(item.ID, i, c.Text+c.Refusal, true)
+				p.endBlock("text", responsesTextID(item.ID, i))
+			}
+		}
+		if item.Type == "compaction" {
+			if item.EncryptedContent == "" {
+				return p.parts, p.invalid("missing compaction content", nil)
+			}
+			id := responsesReasoningID(item.ID)
+			p.reasoningState(id, item.EncryptedContent, models.Meta{"openai": map[string]any{"compaction": true, "item_id": item.ID}})
+			p.endBlock("reasoning", id)
+		}
+		if item.Type == "custom_tool_call" {
+			raw := ""
+			if item.Input != nil {
+				raw = *item.Input
+			} else if p.arguments[item.ID] != nil {
+				raw = p.arguments[item.ID].String()
+			}
+			_, started := p.calls[item.ID]
+			if started && p.arguments[item.ID].Len() == 0 && raw != "" {
+				p.toolDelta(item.CallID, raw)
+			}
+			field := p.freeform[item.Name]
+			if field == "" {
+				field = "input"
+			}
+			meta := models.Meta{"openai": map[string]any{"custom": true, "field": field}}
+			p.tool(models.ToolCallPart{CallID: item.CallID, Name: item.Name, Input: map[string]any{field: raw}, ProviderMetadata: meta}, raw, started)
+			delete(p.arguments, item.ID)
+			delete(p.calls, item.ID)
+		}
 		if item.Type == "reasoning" {
 			id := responsesReasoningID(item.ID)
+			text := reasoningText(item.Summary, "summary_text")
+			if text == "" {
+				text = reasoningText(item.Content, "reasoning_text")
+			}
+			if text != "" {
+				p.reconcile("reasoning", id, text)
+			}
 			p.reasoningState(id, item.EncryptedContent, models.Meta{"openai": map[string]any{"item_id": item.ID, "reasoning_encrypted_content": item.EncryptedContent}})
 			p.endBlock("reasoning", id)
 		}
@@ -248,10 +498,15 @@ func (p *responsesParser) Step(frame route.Frame) ([]models.StreamPart, error) {
 			return p.parts, p.invalid("incomplete tool call at end of stream", nil)
 		}
 		reason := models.FinishReasonStop
+		if p.refused {
+			reason = models.FinishReasonBlocked
+		}
 		if event.Type == "response.incomplete" {
 			reason = models.FinishReasonError
 		}
 		switch event.Response.IncompleteDetails.Reason {
+		case "reasoning_deadline_exceeded":
+			reason = models.FinishReasonStop
 		case "max_output_tokens":
 			reason = models.FinishReasonMaxTokens
 		case "content_filter":

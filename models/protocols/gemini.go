@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/chaserensberger/wingman/models"
 	"github.com/chaserensberger/wingman/models/route"
@@ -29,6 +30,7 @@ func (Gemini) Body(info models.ModelInfo, req models.Request) (map[string]any, e
 		}
 		parts := []any{}
 		attachments := []any{}
+		signedCall := false
 		for _, part := range msg.Content {
 			switch p := part.(type) {
 			case models.TextPart:
@@ -46,7 +48,9 @@ func (Gemini) Body(info models.ModelInfo, req models.Request) (map[string]any, e
 				}
 				block := map[string]any{"functionCall": call}
 				addGeminiSignature(block, p.ProviderMetadata)
-				if !legacy && !sameReplayModel(info, msg.Origin) {
+				if block["thoughtSignature"] != nil {
+					signedCall = true
+				} else if !legacy && !signedCall {
 					block["thoughtSignature"] = "skip_thought_signature_validator"
 				}
 				parts = append(parts, block)
@@ -91,7 +95,7 @@ func (Gemini) Body(info models.ModelInfo, req models.Request) (map[string]any, e
 	if len(req.Tools) > 0 && req.ToolChoice != models.ToolChoiceNone {
 		declarations := []any{}
 		for _, tool := range req.Tools {
-			declarations = append(declarations, map[string]any{"name": tool.Name, "description": tool.Description, "parameters": tool.InputSchema})
+			declarations = append(declarations, map[string]any{"name": tool.Name, "description": tool.Description, "parametersJsonSchema": googleSchema(tool.InputSchema)})
 		}
 		body["tools"] = []any{map[string]any{"functionDeclarations": declarations}}
 		choice := map[string]any{"mode": "ANY"}
@@ -105,11 +109,18 @@ func (Gemini) Body(info models.ModelInfo, req models.Request) (map[string]any, e
 		}
 	}
 	config := map[string]any{}
+	if req.Capabilities.Thinking || req.Generation.ReasoningEffort != "" {
+		thinking := map[string]any{"includeThoughts": true}
+		if effort := req.Generation.ReasoningEffort; effort != "" {
+			thinking["thinkingLevel"] = strings.ToUpper(effort)
+		}
+		config["thinkingConfig"] = thinking
+	}
 	format := outputFormat(req)
 	if format.Type == "json_schema" || format.Type == "json" {
 		config["responseMimeType"] = "application/json"
 		if format.Schema != nil {
-			config["responseSchema"] = format.Schema
+			config["responseJsonSchema"] = googleSchema(format.Schema)
 		}
 	}
 	if max := maxOutput(req, 0); max != 0 {
@@ -135,7 +146,23 @@ func (Gemini) NewParser(info models.ModelInfo) route.Parser {
 	return &geminiParser{state: state{info: info}}
 }
 
-type geminiParser struct{ state }
+type geminiParser struct {
+	state
+	googleCheckpoint
+}
+
+func (p *geminiParser) Recover(original map[string]any) (map[string]any, []models.StreamPart) {
+	p.resume = p.safe
+	return p.Continuation(original), nil
+}
+
+func (p *geminiParser) Continuation(original map[string]any) map[string]any {
+	if !p.advance(p.usage) {
+		return nil
+	}
+	return route.Overlay(original, map[string]any{"continuationToken": p.token})
+}
+
 type geminiEvent struct {
 	Error          *json.RawMessage `json:"error"`
 	PromptFeedback struct {
@@ -143,12 +170,14 @@ type geminiEvent struct {
 	} `json:"promptFeedback"`
 	Usage struct {
 		Input     int `json:"promptTokenCount"`
+		Tool      int `json:"toolUsePromptTokenCount"`
 		Output    int `json:"candidatesTokenCount"`
 		Total     int `json:"totalTokenCount"`
 		Cached    int `json:"cachedContentTokenCount"`
 		Reasoning int `json:"thoughtsTokenCount"`
 	} `json:"usageMetadata"`
 	Candidates []struct {
+		Token        string `json:"continuationToken"`
 		FinishReason string `json:"finishReason"`
 		Content      struct {
 			Parts []struct {
@@ -175,12 +204,12 @@ func (p *geminiParser) Step(frame route.Frame) ([]models.StreamPart, error) {
 		return nil, models.ClassifyProviderFailure(p.info.Provider, 0, frame.Data)
 	}
 	u := event.Usage
-	usage := models.Usage{InputTokens: u.Input, OutputTokens: u.Output, TotalTokens: u.Total, CachedInputTokens: u.Cached, ReasoningTokens: u.Reasoning}
+	usage := models.Usage{InputTokens: u.Input + u.Tool, OutputTokens: u.Output + u.Reasoning, TotalTokens: u.Total, CachedInputTokens: u.Cached, ReasoningTokens: u.Reasoning}
 	if usage.TotalTokens == 0 {
 		usage.TotalTokens = usage.InputTokens + usage.OutputTokens
 	}
 	if !usage.Empty() {
-		p.usage = usage
+		p.usage = p.combined(usage)
 	}
 	if event.PromptFeedback.BlockReason != "" {
 		p.complete(models.FinishReasonBlocked)
@@ -190,13 +219,20 @@ func (p *geminiParser) Step(frame route.Frame) ([]models.StreamPart, error) {
 		return nil, nil
 	}
 	choice := event.Candidates[0]
+	switch choice.FinishReason {
+	case "MALFORMED_FUNCTION_CALL", "UNEXPECTED_TOOL_CALL", "MALFORMED_RESPONSE", "TOO_MANY_TOOL_CALLS", "MISSING_THOUGHT_SIGNATURE", "NO_IMAGE":
+		return nil, googleFailure(p.info.Provider, choice.FinishReason, choice.FinishReason)
+	}
 	for _, part := range choice.Content.Parts {
+		if part.Text != "" || part.FunctionCall != nil || part.Signature != "" {
+			p.safe = false
+		}
 		var metadata models.Meta
 		if part.Signature != "" {
 			metadata = models.Meta{"google": map[string]any{"thought_signature": part.Signature}}
 		}
 		if call := part.FunctionCall; call != nil {
-			if call.Args == nil {
+			if call.Args == nil || call.Name == "" || (call.ID != "" && p.blockByID["tool:"+call.ID] != nil) {
 				return p.parts, p.invalid("invalid Gemini function arguments", nil)
 			}
 			id := call.ID
@@ -239,16 +275,23 @@ func (p *geminiParser) Step(frame route.Frame) ([]models.StreamPart, error) {
 			}
 		}
 	}
-	if choice.FinishReason != "" {
+	p.remember(choice.Token, "")
+	if choice.FinishReason != "" && choice.FinishReason != "FINISH_REASON_UNSPECIFIED" {
 		var reason models.FinishReason
 		switch choice.FinishReason {
+		case "CONTINUATION":
+			if choice.Token == "" || choice.Token != p.token || !p.safe || p.hop >= 32 {
+				return nil, p.invalid("invalid Gemini continuation", nil)
+			}
+			p.resume = true
+			return p.parts, nil
 		case "STOP":
 			reason = models.FinishReasonStop
 		case "MAX_TOKENS":
 			reason = models.FinishReasonMaxTokens
-		case "SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY":
+		case "SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY", "IMAGE_PROHIBITED_CONTENT", "IMAGE_RECITATION", "MODEL_ARMOR":
 			reason = models.FinishReasonBlocked
-		case "MALFORMED_FUNCTION_CALL", "OTHER", "UNEXPECTED_TOOL_CALL":
+		case "OTHER", "IMAGE_OTHER":
 			reason = models.FinishReasonError
 		default:
 			return p.parts, p.invalid("invalid Gemini finish reason", nil)

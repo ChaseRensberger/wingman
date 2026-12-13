@@ -27,11 +27,40 @@ func (m *Model) Prepare(ctx context.Context, req models.Request) (*models.Prepar
 		body = m.Route.Body(body)
 	}
 	headers := mergeHeaders(map[string]string{"content-type": "application/json"}, m.Variant.HTTP.Headers, req.HTTP.Headers, m.Route.Headers)
+	if m.Info_.API == models.APIAnthropicMessages {
+		betas := []string{}
+		if headers["anthropic-beta"] != "" {
+			betas = append(betas, headers["anthropic-beta"])
+		}
+		if m.Info_.Provider == "anthropic" {
+			betas = append(betas, "interleaved-thinking-2025-05-14")
+		}
+		if body["context_management"] != nil || hasCompaction(req.Messages) {
+			betas = append(betas, "compact-2026-01-12")
+		}
+		if len(betas) > 0 {
+			headers["anthropic-beta"] = strings.Join(betas, ",")
+		}
+	}
 	return &models.PreparedRequest{
 		Model: models.ModelRef{Provider: m.Info_.Provider, ID: m.Info_.ID, Variant: m.Variant.ID, API: m.Info_.API, BaseURL: m.Route.Endpoint.BaseURL, Env: m.Info_.Env, ContextWindow: m.Info_.ContextWindow, MaxOutput: m.Info_.MaxOutput, Capabilities: m.Info_.Capabilities},
 		API:   m.Info_.API, URL: m.Route.URL(MergeStrings(m.Variant.HTTP.Query, req.HTTP.Query)), Headers: headers, Body: body,
 		Metadata: map[string]any{"route": m.Route.ID, "protocol": m.Route.Protocol.ID()},
 	}, nil
+}
+
+func hasCompaction(messages []models.Message) bool {
+	for _, msg := range messages {
+		for _, part := range msg.Content {
+			if r, ok := part.(models.ReasoningPart); ok {
+				meta, _ := r.ProviderMetadata["anthropic"].(map[string]any)
+				if meta["compaction"] == true {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // Stream dispatches a request and validates the normalized protocol lifecycle.
@@ -53,16 +82,24 @@ func (m *Model) Stream(ctx context.Context, req models.Request) (*models.EventSt
 		}
 		return nil, err
 	}
+	parser := m.Route.Protocol.NewParser(m.Info_)
+	if p, ok := parser.(interface{ SetTools([]models.ToolDef) }); ok {
+		p.SetTools(req.Tools)
+	}
 	stream := models.NewEventStream[models.StreamPart, *models.Message](64)
 	stream.BindContext(ctx)
 	go func() {
-		defer resp.Body.Close()
+		closed := false
+		defer func() {
+			if !closed {
+				resp.Body.Close()
+			}
+		}()
 		stream.Push(models.StreamStartPart{})
 		requestID := responseRequestID(resp.Header)
 		if requestID != "" {
 			stream.Push(models.ResponseMetadataPart{Meta: map[string]any{"request_id": requestID}})
 		}
-		parser := m.Route.Protocol.NewParser(m.Info_)
 		terminal := false
 		outputStarted := false
 		var finish *models.FinishPart
@@ -90,24 +127,67 @@ func (m *Model) Stream(ctx context.Context, req models.Request) (*models.EventSt
 		var failureData string
 		var failureEvent string
 		reader := &diagnosticReader{Reader: resp.Body}
-		for frame, err := range m.Route.Framing(ctx, reader) {
+		for {
+			var next map[string]any
+			disconnected := false
+			for frame, err := range m.Route.Framing(ctx, reader) {
+				if err != nil {
+					disconnected = true
+					failure = transportError(m.Info_.Provider, err)
+					break
+				}
+				parts, err := parser.Step(frame)
+				if failure = emit(parts); failure != nil {
+					failureData, failureEvent = frame.Data, frame.Event
+					break
+				}
+				if err != nil {
+					failure = err
+					failureData, failureEvent = frame.Data, frame.Event
+					break
+				}
+				if terminal {
+					break
+				}
+				if c, ok := parser.(interface {
+					Continuation(map[string]any) map[string]any
+				}); ok {
+					next = c.Continuation(prepared.Body)
+					if next != nil {
+						break
+					}
+				}
+			}
+			if next == nil && !terminal && ctx.Err() == nil && (failure == nil || disconnected) {
+				if c, ok := parser.(interface {
+					Recover(map[string]any) (map[string]any, []models.StreamPart)
+				}); ok {
+					var parts []models.StreamPart
+					next, parts = c.Recover(prepared.Body)
+					if next != nil {
+						if failure = emit(parts); failure != nil {
+							break
+						}
+					}
+				}
+			}
+			if next == nil {
+				break
+			}
+			resp.Body.Close()
+			closed = true
+			followup := *prepared
+			followup.Body = next
+			res, err := m.Route.Transport.Open(ctx, m.Route, &followup)
 			if err != nil {
-				failure = transportError(m.Info_.Provider, err)
-				break
+				stream.Push(models.ErrorPart{Error: err.Error()})
+				stream.Close(parser.Message(), err)
+				return
 			}
-			parts, err := parser.Step(frame)
-			if failure = emit(parts); failure != nil {
-				failureData, failureEvent = frame.Data, frame.Event
-				break
-			}
-			if err != nil {
-				failure = err
-				failureData, failureEvent = frame.Data, frame.Event
-				break
-			}
-			if terminal {
-				break
-			}
+			resp = res
+			closed = false
+			requestID = responseRequestID(resp.Header)
+			reader = &diagnosticReader{Reader: resp.Body}
 		}
 		if failure == nil && !terminal {
 			parts, err := parser.End()
@@ -129,7 +209,10 @@ func (m *Model) Stream(ctx context.Context, req models.Request) (*models.EventSt
 			msg.FinishReason = ""
 			var providerErr *models.ProviderError
 			if errors.As(failure, &providerErr) {
-				providerErr.RequestID, providerErr.Status = requestID, resp.StatusCode
+				providerErr.RequestID = requestID
+				if providerErr.Status == 0 {
+					providerErr.Status = resp.StatusCode
+				}
 				providerErr.RetryAfter = retryAfter(resp.Header)
 			}
 			bodyKind := "event"
@@ -150,6 +233,11 @@ func (m *Model) Stream(ctx context.Context, req models.Request) (*models.EventSt
 			stream.Close(msg, failure)
 			return
 		}
+		if socket, ok := resp.Body.(*socketBody); ok {
+			socket.accept(m, prepared, msg)
+		}
+		resp.Body.Close()
+		closed = true
 		stream.Push(*finish)
 		stream.Close(msg, nil)
 	}()

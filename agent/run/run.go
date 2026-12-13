@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/chaserensberger/wingman/models"
+	"github.com/chaserensberger/wingman/models/route"
 	"github.com/chaserensberger/wingman/permission"
 	"github.com/chaserensberger/wingman/question"
 	"github.com/chaserensberger/wingman/tool"
@@ -32,6 +33,8 @@ import (
 // whatever conversation state had been assembled when termination
 // happened. This lets callers persist partial state.
 func Run(ctx context.Context, cfg Config) (result *Result, err error) {
+	ctx, closeSession := route.WithResponsesSession(ctx)
+	defer closeSession()
 	if cfg.Hooks.AfterRun != nil {
 		defer func() {
 			if errors.Is(err, ErrCompletionPending) || errors.Is(err, question.ErrPending) {
@@ -920,6 +923,9 @@ func applyStreamPart(message *models.Message, indexes map[string]int, part model
 			return "", false
 		}
 		text := message.Content[i].(models.TextPart)
+		if p.Text != nil {
+			text.Text = *p.Text
+		}
 		if p.ProviderMetadata != nil {
 			text.ProviderMetadata = p.ProviderMetadata
 		}
@@ -946,6 +952,9 @@ func applyStreamPart(message *models.Message, indexes map[string]int, part model
 			return "", false
 		}
 		reasoning := message.Content[i].(models.ReasoningPart)
+		if p.Reasoning != nil {
+			reasoning.Reasoning = *p.Reasoning
+		}
 		if p.Encrypted != "" {
 			reasoning.Encrypted = p.Encrypted
 		}
@@ -1895,6 +1904,9 @@ func definitionsFor(registry *tool.Registry) []models.ToolDef {
 // extractToolCalls pulls every ToolCallPart out of an assistant message
 // in source order.
 func extractToolCalls(msg models.Message) []models.ToolCallPart {
+	if msg.FinishReason == models.FinishReasonBlocked || msg.FinishReason == models.FinishReasonError {
+		return nil
+	}
 	var calls []models.ToolCallPart
 	for _, p := range msg.Content {
 		switch c := p.(type) {

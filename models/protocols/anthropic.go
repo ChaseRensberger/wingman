@@ -79,10 +79,27 @@ func (Anthropic) Body(info models.ModelInfo, req models.Request) (map[string]any
 			body["tool_choice"] = map[string]any{"type": "tool", "name": string(req.ToolChoice)}
 		}
 	}
-	if req.Capabilities.Thinking {
+	output := map[string]any{}
+	if effort := req.Generation.ReasoningEffort; effort != "" {
+		output["effort"] = effort
+	}
+	if format := outputFormat(req); format.Type == "json_schema" {
+		output["format"] = map[string]any{"type": "json_schema", "schema": format.Schema}
+	}
+	if len(output) > 0 {
+		body["output_config"] = output
+	}
+	if req.Capabilities.PromptCache {
+		body["cache_control"] = map[string]any{"type": "ephemeral"}
+	}
+	if req.Capabilities.Thinking || req.Generation.ReasoningEffort != "" {
 		body["thinking"] = map[string]any{"type": "adaptive"}
 	}
 	addGeneration(body, req, "max_tokens")
+	if stop, ok := body["stop"]; ok {
+		body["stop_sequences"] = stop
+		delete(body, "stop")
+	}
 	return body, nil
 }
 func anthropicBlocks(content models.Content) []any {
@@ -101,11 +118,17 @@ func anthropicBlocks(content models.Content) []any {
 				out = append(out, map[string]any{"type": "image", "source": map[string]any{"type": "url", "url": p.URL}})
 			}
 		case models.ReasoningPart:
+			if meta, _ := p.ProviderMetadata["anthropic"].(map[string]any); meta["compaction"] == true {
+				out = append(out, map[string]any{"type": "compaction", "content": p.Encrypted})
+				continue
+			}
 			if metadata, _ := p.ProviderMetadata["anthropic"].(map[string]any); metadata["redacted_data"] != nil {
 				out = append(out, map[string]any{"type": "redacted_thinking", "data": metadata["redacted_data"]})
 				continue
 			}
-			out = append(out, map[string]any{"type": "thinking", "thinking": p.Reasoning, "signature": p.Encrypted})
+			if p.Encrypted != "" {
+				out = append(out, map[string]any{"type": "thinking", "thinking": p.Reasoning, "signature": p.Encrypted})
+			}
 		case models.ToolCallPart:
 			out = append(out, map[string]any{"type": "tool_use", "id": p.CallID, "name": p.Name, "input": p.Input})
 		}
@@ -121,6 +144,7 @@ func (Anthropic) NewParser(info models.ModelInfo) route.Parser {
 type anthropicParser struct {
 	state
 	calls       map[int]*anthropicCall
+	serverTools map[int]bool
 	reason      models.FinishReason
 	usageNative anthropicUsage
 }
@@ -130,6 +154,9 @@ type anthropicCall struct {
 	args     strings.Builder
 }
 type anthropicUsage struct {
+	Details struct {
+		Thinking *int `json:"thinking_tokens"`
+	} `json:"output_tokens_details"`
 	Input      *int `json:"input_tokens"`
 	Output     *int `json:"output_tokens"`
 	Cached     *int `json:"cache_read_input_tokens"`
@@ -144,16 +171,18 @@ type anthropicEvent struct {
 	} `json:"message"`
 	Usage        anthropicUsage `json:"usage"`
 	ContentBlock struct {
-		Type      string         `json:"type"`
-		ID        string         `json:"id"`
-		Name      string         `json:"name"`
-		Input     map[string]any `json:"input"`
-		Text      string         `json:"text"`
-		Thinking  string         `json:"thinking"`
-		Signature string         `json:"signature"`
-		Data      string         `json:"data"`
+		Content   json.RawMessage `json:"content"`
+		Type      string          `json:"type"`
+		ID        string          `json:"id"`
+		Name      string          `json:"name"`
+		Input     map[string]any  `json:"input"`
+		Text      string          `json:"text"`
+		Thinking  string          `json:"thinking"`
+		Signature string          `json:"signature"`
+		Data      string          `json:"data"`
 	} `json:"content_block"`
 	Delta struct {
+		Content     string `json:"content"`
 		Type        string `json:"type"`
 		Text        string `json:"text"`
 		Thinking    string `json:"thinking"`
@@ -164,6 +193,9 @@ type anthropicEvent struct {
 }
 
 func (p *anthropicParser) updateUsage(u anthropicUsage) {
+	if u.Details.Thinking != nil {
+		p.usageNative.Details = u.Details
+	}
 	if u.Input != nil {
 		p.usageNative.Input = u.Input
 	}
@@ -184,6 +216,7 @@ func (p *anthropicParser) updateUsage(u anthropicUsage) {
 	}
 	u = p.usageNative
 	p.usage = models.Usage{InputTokens: value(u.Input) + value(u.Cached) + value(u.CacheWrite), OutputTokens: value(u.Output), CachedInputTokens: value(u.Cached), CacheWriteTokens: value(u.CacheWrite)}
+	p.usage.ReasoningTokens = value(u.Details.Thinking)
 	p.usage.TotalTokens = p.usage.InputTokens + p.usage.OutputTokens
 }
 func (p *anthropicParser) Step(frame route.Frame) ([]models.StreamPart, error) {
@@ -201,6 +234,17 @@ func (p *anthropicParser) Step(frame route.Frame) ([]models.StreamPart, error) {
 	case "content_block_start":
 		block := event.ContentBlock
 		switch block.Type {
+		case "server_tool_use":
+			if p.serverTools == nil {
+				p.serverTools = map[int]bool{}
+			}
+			p.serverTools[event.Index] = true
+		case "compaction":
+			var content string
+			if len(block.Content) > 0 && json.Unmarshal(block.Content, &content) != nil {
+				return nil, p.invalid("invalid compaction content", nil)
+			}
+			p.reasoningState(fmt.Sprintf("reasoning-%d", event.Index), content, models.Meta{"anthropic": map[string]any{"compaction": true}})
 		case "text":
 			p.block("text", fmt.Sprintf("text-%d", event.Index))
 		case "thinking":
@@ -215,10 +259,18 @@ func (p *anthropicParser) Step(frame route.Frame) ([]models.StreamPart, error) {
 		p.textDelta(fmt.Sprintf("text-%d", event.Index), block.Text)
 		p.reasoningDelta(fmt.Sprintf("reasoning-%d", event.Index), block.Thinking)
 		if block.Type == "tool_use" {
+			if block.ID == "" || block.Name == "" || p.calls[event.Index] != nil || p.blockByID["tool:"+block.ID] != nil {
+				return nil, p.invalid("invalid Messages tool identity", nil)
+			}
 			p.calls[event.Index] = &anthropicCall{id: block.ID, name: block.Name, input: block.Input}
 			p.toolStart(block.ID, block.Name, nil)
 		}
 	case "content_block_delta":
+		if event.Delta.Type == "compaction_delta" {
+			id := fmt.Sprintf("reasoning-%d", event.Index)
+			block := p.block("reasoning", id)
+			p.reasoningState(id, block.encrypted+event.Delta.Content, models.Meta{"anthropic": map[string]any{"compaction": true}})
+		}
 		p.textDelta(fmt.Sprintf("text-%d", event.Index), event.Delta.Text)
 		p.reasoningDelta(fmt.Sprintf("reasoning-%d", event.Index), event.Delta.Thinking)
 		if event.Delta.Signature != "" {
@@ -226,7 +278,7 @@ func (p *anthropicParser) Step(frame route.Frame) ([]models.StreamPart, error) {
 			block := p.block("reasoning", id)
 			p.reasoningState(id, block.encrypted+event.Delta.Signature, block.metadata)
 		}
-		if event.Delta.Type == "input_json_delta" {
+		if event.Delta.Type == "input_json_delta" && !p.serverTools[event.Index] {
 			acc := p.calls[event.Index]
 			if acc == nil {
 				return p.parts, p.invalid("tool argument delta without a tool block", nil)
@@ -235,6 +287,7 @@ func (p *anthropicParser) Step(frame route.Frame) ([]models.StreamPart, error) {
 			p.toolDelta(acc.id, event.Delta.PartialJSON)
 		}
 	case "content_block_stop":
+		delete(p.serverTools, event.Index)
 		p.endBlock("text", fmt.Sprintf("text-%d", event.Index))
 		p.endBlock("reasoning", fmt.Sprintf("reasoning-%d", event.Index))
 		if acc := p.calls[event.Index]; acc != nil {
@@ -255,7 +308,7 @@ func (p *anthropicParser) Step(frame route.Frame) ([]models.StreamPart, error) {
 		case "":
 		case "end_turn", "stop_sequence", "pause_turn":
 			p.reason = models.FinishReasonStop
-		case "max_tokens":
+		case "max_tokens", "model_context_window_exceeded":
 			p.reason = models.FinishReasonMaxTokens
 		case "tool_use":
 			p.reason = models.FinishReasonToolCalls

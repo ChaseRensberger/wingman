@@ -48,8 +48,9 @@ type TextDeltaPart struct {
 
 // TextEndPart ends a text block.
 type TextEndPart struct {
-	ID               string `json:"id"`
-	ProviderMetadata Meta   `json:"provider_metadata,omitempty"`
+	Text             *string `json:"text,omitempty"`
+	ID               string  `json:"id"`
+	ProviderMetadata Meta    `json:"provider_metadata,omitempty"`
 }
 
 // ReasoningStartPart begins a reasoning block.
@@ -68,9 +69,10 @@ type ReasoningDeltaPart struct {
 
 // ReasoningEndPart ends a reasoning block.
 type ReasoningEndPart struct {
-	ID               string `json:"id"`
-	Encrypted        string `json:"encrypted,omitempty"`
-	ProviderMetadata Meta   `json:"provider_metadata,omitempty"`
+	Reasoning        *string `json:"reasoning,omitempty"`
+	ID               string  `json:"id"`
+	Encrypted        string  `json:"encrypted,omitempty"`
+	ProviderMetadata Meta    `json:"provider_metadata,omitempty"`
 }
 
 // ToolInputStartPart begins a tool-call argument block.

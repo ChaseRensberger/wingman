@@ -33,8 +33,10 @@ var supportedRoutes = map[models.API]routeDefaults{
 	models.APIOpenAICompatible:  {protocol: protocols.Chat{}, path: func(string) string { return "/chat/completions" }},
 	models.APIAnthropicMessages: {
 		protocol: protocols.Anthropic{}, path: func(string) string { return "/messages" }, authHeader: "x-api-key",
-		headers: map[string]string{"anthropic-version": "2023-06-01", "anthropic-beta": "interleaved-thinking-2025-05-14,fine-grained-tool-streaming-2025-05-14"},
+		headers: map[string]string{"anthropic-version": "2023-06-01"},
 	},
+	models.APIGoogleInteractions: {protocol: protocols.Interactions{}, path: func(string) string { return "/interactions" }, authHeader: "x-goog-api-key"},
+	models.APIBedrockConverse:    {protocol: protocols.Bedrock{}, path: func(model string) string { return "/model/" + url.PathEscape(model) + "/converse-stream" }},
 	models.APIGeminiGenerate: {
 		protocol: protocols.Gemini{}, path: func(model string) string { return "/models/" + url.PathEscape(model) + ":streamGenerateContent" },
 		authHeader: "x-goog-api-key", query: map[string]string{"alt": "sse"},
@@ -72,9 +74,20 @@ func DefaultRoute(cfg RouteConfig) (route.Route, error) {
 			auth = route.HeaderAuth(header, value)
 		}
 	}
-	return route.Route{
+	deployment := route.Route{
 		ID: protocol.ID(), Protocol: protocol,
 		Endpoint: route.Endpoint{BaseURL: cfg.Info.BaseURL, Path: defaults.path(cfg.Info.ID), Query: route.MergeStrings(defaults.query, cfg.Options.Query)},
 		Auth:     auth, Headers: route.MergeStrings(nil, defaults.headers), Transport: route.HTTP{}, Framing: route.SSE,
-	}, nil
+	}
+	if cfg.Info.API == models.APIOpenAIResponses && cfg.Options.Transport == "websocket" {
+		deployment.Transport = route.ResponsesSocket{}
+	}
+	if cfg.Info.API == models.APIBedrockConverse {
+		deployment.Framing = route.AWSEventStream
+		deployment.Headers["accept"] = "application/vnd.amazon.eventstream"
+		if cfg.APIKey == "" && (cfg.Options.Auth == nil || *cfg.Options.Auth) {
+			deployment.Auth = route.BedrockAuth()
+		}
+	}
+	return deployment, nil
 }

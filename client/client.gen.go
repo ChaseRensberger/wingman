@@ -425,7 +425,8 @@ type CallTrace struct {
 
 // Capabilities defines model for Capabilities.
 type Capabilities struct {
-	Thinking *bool `json:"thinking,omitempty"`
+	PromptCache *bool `json:"prompt_cache,omitempty"`
+	Thinking    *bool `json:"thinking,omitempty"`
 }
 
 // CatalogDTO defines model for CatalogDTO.
@@ -1603,6 +1604,7 @@ type ToolCatalogResponse struct {
 // ToolDef defines model for ToolDef.
 type ToolDef struct {
 	Description string                 `json:"description"`
+	Freeform    *bool                  `json:"freeform,omitempty"`
 	InputSchema map[string]interface{} `json:"input_schema"`
 	Name        string                 `json:"name"`
 }

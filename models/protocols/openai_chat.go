@@ -3,6 +3,7 @@ package protocols
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"sort"
 	"strings"
 
@@ -50,20 +51,65 @@ func (Chat) Body(info models.ModelInfo, req models.Request) (map[string]any, err
 			message := map[string]any{"role": "assistant", "content": joinText(msg.Content)}
 			calls := []any{}
 			for _, call := range toolCalls(msg.Content) {
-				calls = append(calls, map[string]any{"id": call.CallID, "type": "function", "function": map[string]any{"name": call.Name, "arguments": encodeJSON(call.Input)}})
+				item := map[string]any{"id": call.CallID, "type": "function", "function": map[string]any{"name": call.Name, "arguments": encodeJSON(call.Input)}}
+				if extra := call.ProviderMetadata["extra_content"]; extra != nil {
+					item["extra_content"] = extra
+				}
+				calls = append(calls, item)
 			}
 			if len(calls) > 0 {
 				message["tool_calls"] = calls
 			}
 			var reasoning strings.Builder
+			var native []any
+			hasNative := false
+			scalar := false
+			var details []any
+			field := "reasoning_content"
+			kimi := strings.Contains(strings.ToLower(info.ID), "kimi")
 			for _, part := range msg.Content {
+				if t, ok := part.(models.TextPart); ok {
+					native = append(native, map[string]any{"type": "text", "text": t.Text})
+				}
 				if p, ok := part.(models.ReasoningPart); ok {
+					meta, _ := p.ProviderMetadata["chat"].(map[string]any)
+					if meta["thinking"] != nil {
+						native = append(native, map[string]any{"type": "thinking", "thinking": meta["thinking"], "closed": true})
+						hasNative = true
+						continue
+					}
 					reasoning.WriteString(p.Reasoning)
+					if meta == nil && p.Reasoning != "" {
+						scalar = true
+					}
+					if name, ok := meta["field"].(string); ok {
+						field, scalar = name, true
+					}
+					items, _ := meta["details"].([]any)
+					if items != nil && details == nil {
+						details = []any{}
+					}
+					for _, item := range items {
+						d, _ := item.(map[string]any)
+						if d["type"] == "summary" || d["type"] == "encrypted" {
+							key := d["type"].(string)
+							item = map[string]any{"type": key, key: d[key]}
+							kimi = true
+						}
+						details = append(details, item)
+					}
 				}
 			}
-			// DeepSeek requires this field on tool-call history, including imported turns.
-			if reasoning.Len() > 0 || (len(calls) > 0 && (info.Provider == "deepseek" || strings.Contains(strings.ToLower(info.ID), "deepseek"))) {
+			if hasNative {
+				message["content"] = native
+			}
+			if details != nil {
+				message["reasoning_details"] = details
+			}
+			if kimi || (len(calls) > 0 && (info.Provider == "deepseek" || strings.Contains(strings.ToLower(info.ID), "deepseek"))) {
 				message["reasoning_content"] = reasoning.String()
+			} else if (scalar || len(details) == 0) && reasoning.Len() > 0 {
+				message[field] = reasoning.String()
 			}
 			messages = append(messages, message)
 		case models.RoleTool:
@@ -108,7 +154,39 @@ func (Chat) Body(info models.ModelInfo, req models.Request) (map[string]any, err
 		}
 		body["response_format"] = value
 	}
-	addGeneration(body, req, "max_tokens")
+	maxKey := "max_tokens"
+	if info.API == models.APIOpenAICompletions || info.Provider == "openai" {
+		maxKey = "max_completion_tokens"
+	}
+	addGeneration(body, req, maxKey)
+	if req.Generation.ReasoningEffort != "" {
+		body["reasoning_effort"] = req.Generation.ReasoningEffort
+	}
+	if info.Provider == "openrouter" {
+		body["usage"] = map[string]any{"include": true}
+		if req.Capabilities.PromptCache && strings.HasPrefix(strings.TrimPrefix(info.ID, "~"), "anthropic/") {
+			cache := map[string]any{"type": "ephemeral"}
+			if tools, ok := body["tools"].([]any); ok && len(tools) > 0 {
+				tools[len(tools)-1].(map[string]any)["cache_control"] = cache
+			}
+			for i, m := range messages {
+				message := m.(map[string]any)
+				if message["role"] != "system" && i != len(messages)-1 {
+					continue
+				}
+				switch v := message["content"].(type) {
+				case string:
+					if v != "" {
+						message["content"] = []any{map[string]any{"type": "text", "text": v, "cache_control": cache}}
+					}
+				case []any:
+					if len(v) > 0 {
+						v[len(v)-1].(map[string]any)["cache_control"] = cache
+					}
+				}
+			}
+		}
+	}
 	return body, nil
 }
 
@@ -119,10 +197,87 @@ func (Chat) NewParser(info models.ModelInfo) route.Parser {
 
 type chatParser struct {
 	state
-	calls  map[int]*chatCall
-	reason models.FinishReason
+	lastIndex int
+	scalar    bool
+	calls     map[int]*chatCall
+	reason    models.FinishReason
 }
+
+func (p *chatParser) chatReasoning(text, alternate string, details []map[string]any) {
+	id := p.segment("reasoning")
+	block := p.block("reasoning", id)
+	meta, _ := block.metadata["chat"].(map[string]any)
+	if meta == nil {
+		meta = map[string]any{}
+	}
+	if text == "" && alternate != "" {
+		text = alternate
+		meta["field"] = "reasoning"
+	} else if text != "" && (details != nil || meta["details"] != nil) {
+		meta["field"] = "reasoning_content"
+	}
+	if text != "" {
+		p.scalar = true
+		p.reasoningDelta(id, text)
+	}
+	items, _ := meta["details"].([]any)
+	if p.scalar && details != nil && meta["field"] == nil {
+		meta["field"] = "reasoning_content"
+	}
+	for _, d := range details {
+		kind, _ := d["type"].(string)
+		switch kind {
+		case "summary", "reasoning.summary", "reasoning.text", "reasoning.encrypted", "encrypted":
+		default:
+			continue
+		}
+		if !p.scalar && (strings.HasPrefix(kind, "reasoning.") || kind == "summary") {
+			for _, key := range []string{"text", "summary"} {
+				if s, ok := d[key].(string); ok {
+					p.reasoningDelta(id, s)
+				}
+			}
+		}
+		if kind == "reasoning.summary" && len(items) > 0 {
+			prev := items[len(items)-1].(map[string]any)
+			if prev["type"] == kind && reflect.DeepEqual(prev["index"], d["index"]) && reflect.DeepEqual(prev["format"], d["format"]) && reflect.DeepEqual(prev["id"], d["id"]) {
+				a, _ := prev["summary"].(string)
+				b, _ := d["summary"].(string)
+				prev["summary"] = a + b
+				continue
+			}
+		}
+		if index, ok := d["index"].(float64); kind == "summary" && ok {
+			merged := false
+			for _, item := range items {
+				prev := item.(map[string]any)
+				if prev["type"] == "summary" && prev["index"] == index {
+					a, _ := prev["summary"].(string)
+					b, _ := d["summary"].(string)
+					prev["summary"] = a + b
+					merged = true
+					break
+				}
+			}
+			if merged {
+				continue
+			}
+		}
+		items = append(items, d)
+	}
+	if details != nil && len(details) == 0 && items == nil {
+		items = []any{}
+	}
+	if items != nil {
+		meta["details"] = items
+	}
+	if len(meta) > 0 {
+		block.metadata = models.Meta{"chat": meta}
+	}
+}
+
 type chatCall struct {
+	metadata models.Meta
 	id, name string
 	args     strings.Builder
 	started  bool
@@ -150,11 +305,14 @@ type chatEvent struct {
 		FinishReason string     `json:"finish_reason"`
 		Usage        *chatUsage `json:"usage"`
 		Delta        struct {
-			Content   string `json:"content"`
-			Reasoning string `json:"reasoning_content"`
+			Content   json.RawMessage  `json:"content"`
+			Reasoning string           `json:"reasoning_content"`
+			Alternate string           `json:"reasoning"`
+			Details   []map[string]any `json:"reasoning_details"`
 			ToolCalls []struct {
-				Index    *int   `json:"index"`
-				ID       string `json:"id"`
+				Index    *int           `json:"index"`
+				Extra    map[string]any `json:"extra_content"`
+				ID       string         `json:"id"`
 				Function struct {
 					Name      string `json:"name"`
 					Arguments string `json:"arguments"`
@@ -189,15 +347,57 @@ func (p *chatParser) Step(frame route.Frame) ([]models.StreamPart, error) {
 		if choice.Usage != nil && !choice.Usage.usage().Empty() {
 			p.usage = choice.Usage.usage()
 		}
-		if choice.Delta.Reasoning != "" {
-			p.reasoningDelta(p.segment("reasoning"), choice.Delta.Reasoning)
+		d := choice.Delta
+		if d.Reasoning != "" || d.Alternate != "" || d.Details != nil {
+			p.chatReasoning(d.Reasoning, d.Alternate, d.Details)
 		}
-		if choice.Delta.Content != "" {
-			p.textDelta(p.segment("text"), choice.Delta.Content)
+		if len(d.Content) > 0 {
+			if err := p.chatContent(d.Content); err != nil {
+				return p.parts, err
+			}
 		}
-		for _, call := range choice.Delta.ToolCalls {
-			if call.Index == nil || *call.Index < 0 {
+		if choice.FinishReason == "content_filter" || choice.FinishReason == "sensitive" {
+			p.calls = nil
+			p.reason = models.FinishReasonBlocked
+			if event.Usage != nil && !event.Usage.usage().Empty() {
+				p.usage = event.Usage.usage()
+			}
+			return p.parts, nil
+		}
+		if p.reason != "" && len(d.ToolCalls) > 0 {
+			return nil, p.invalid("tool data after Chat finish", nil)
+		}
+		indices := map[string]int{}
+		for i, acc := range p.calls {
+			if acc.id != "" {
+				indices[acc.id] = i
+			}
+		}
+		next := len(p.calls)
+		for i := range d.ToolCalls {
+			call := &d.ToolCalls[i]
+			if call.Index == nil {
+				index, known := indices[call.ID]
+				if call.ID == "" {
+					if next == 0 {
+						return p.parts, p.invalid("missing Chat tool identity", nil)
+					}
+					index = p.lastIndex
+				} else if !known {
+					index = next
+				}
+				call.Index = &index
+			}
+			if *call.Index < 0 || *call.Index > 1<<20 {
 				return p.parts, p.invalid("invalid Chat tool call index", nil)
+			}
+			p.lastIndex = *call.Index
+			next = max(next, p.lastIndex+1)
+			if call.ID != "" {
+				if prev, ok := indices[call.ID]; ok && prev != p.lastIndex {
+					return nil, p.invalid("duplicate Chat tool identity", nil)
+				}
+				indices[call.ID] = p.lastIndex
 			}
 		}
 		sort.SliceStable(choice.Delta.ToolCalls, func(i, j int) bool {
@@ -210,22 +410,29 @@ func (p *chatParser) Step(frame route.Frame) ([]models.StreamPart, error) {
 				p.calls[*call.Index] = acc
 			}
 			if call.ID != "" {
+				if acc.id != "" && acc.id != call.ID {
+					return nil, p.invalid("changed Chat tool identity", nil)
+				}
 				acc.id = call.ID
+			}
+			if call.Extra != nil {
+				acc.metadata = models.Meta{"extra_content": call.Extra}
 			}
 			if call.Function.Name != "" {
 				acc.name = call.Function.Name
 			}
 			if !acc.started && acc.id != "" {
-				p.toolStart(acc.id, acc.name, nil)
+				p.toolStart(acc.id, acc.name, acc.metadata)
 				acc.started = true
+				if acc.args.Len() > 0 {
+					p.toolDelta(acc.id, acc.args.String())
+				}
 			}
 			if fragment := call.Function.Arguments; fragment != "" {
-				if !acc.started {
-					p.toolStart(acc.id, acc.name, nil)
-					acc.started = true
-				}
 				acc.args.WriteString(fragment)
-				p.toolDelta(acc.id, fragment)
+				if acc.started {
+					p.toolDelta(acc.id, fragment)
+				}
 			}
 		}
 		if choice.FinishReason != "" {
@@ -239,7 +446,10 @@ func (p *chatParser) Step(frame route.Frame) ([]models.StreamPart, error) {
 				if err != nil {
 					return p.parts, p.invalid("invalid tool arguments", err)
 				}
-				p.tool(models.ToolCallPart{CallID: acc.id, Name: acc.name, Input: input}, acc.args.String(), acc.started)
+				if acc.id == "" || acc.name == "" {
+					return p.parts, p.invalid("missing Chat tool identity", nil)
+				}
+				p.tool(models.ToolCallPart{CallID: acc.id, Name: acc.name, Input: input, ProviderMetadata: acc.metadata}, acc.args.String(), acc.started)
 				ordered = append(ordered, p.blockByID["tool:"+acc.id])
 				delete(p.calls, index)
 			}
@@ -253,14 +463,12 @@ func (p *chatParser) Step(frame route.Frame) ([]models.StreamPart, error) {
 				}
 			}
 			switch choice.FinishReason {
-			case "stop":
+			case "stop", "end":
 				p.reason = models.FinishReasonStop
-			case "length":
+			case "length", "model_context_window_exceeded":
 				p.reason = models.FinishReasonMaxTokens
 			case "tool_calls", "function_call":
 				p.reason = models.FinishReasonToolCalls
-			case "content_filter":
-				p.reason = models.FinishReasonBlocked
 			default:
 				return p.parts, p.invalid("invalid Chat finish reason", fmt.Errorf("finish reason %q", choice.FinishReason))
 			}
@@ -275,10 +483,49 @@ func (p *chatParser) Step(frame route.Frame) ([]models.StreamPart, error) {
 	return p.parts, nil
 }
 
+func (p *chatParser) chatContent(raw json.RawMessage) error {
+	if raw[0] != '[' {
+		var text string
+		if err := p.decode(string(raw), &text); err != nil {
+			return err
+		}
+		if text != "" {
+			p.textDelta(p.segment("text"), text)
+		}
+		return nil
+	}
+	var parts []struct {
+		Type, Text string
+		Thinking   []map[string]any
+	}
+	if err := p.decode(string(raw), &parts); err != nil {
+		return err
+	}
+	for _, part := range parts {
+		switch part.Type {
+		case "text":
+			p.textDelta(p.segment("text"), part.Text)
+		case "thinking":
+			id := p.segment("reasoning")
+			b := p.block("reasoning", id)
+			meta, _ := b.metadata["chat"].(map[string]any)
+			chunks, _ := meta["thinking"].([]map[string]any)
+			for _, chunk := range part.Thinking {
+				text, _ := chunk["text"].(string)
+				p.reasoningDelta(id, text)
+			}
+			b.metadata = models.Meta{"chat": map[string]any{"thinking": append(chunks, part.Thinking...)}}
+		default:
+			return p.invalid("unsupported Chat content part", nil)
+		}
+	}
+	return nil
+}
+
 func (p *chatParser) End() ([]models.StreamPart, error) {
 	p.parts = nil
 	// Compatible endpoints can end after finish_reason; usage may arrive after that frame.
-	if p.reason != "" && len(p.calls) == 0 {
+	if p.finish == "" && p.reason != "" && len(p.calls) == 0 {
 		p.complete(p.reason)
 	}
 	return p.parts, nil

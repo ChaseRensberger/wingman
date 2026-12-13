@@ -96,7 +96,7 @@ func replayCallKey(callID, toolUseID, partID string) string {
 
 func validReplayCallID(info models.ModelInfo, id string) bool {
 	limit := 64
-	mistral := false
+	mistral := info.API == models.APIBedrockConverse && strings.Contains(strings.ToLower(info.ID), "mistral.")
 	if info.API == models.APIOpenAICompletions || info.API == models.APIOpenAICompatible {
 		limit = 40
 		for _, family := range []string{"mistral", "devstral", "codestral", "pixtral", "mixtral"} {

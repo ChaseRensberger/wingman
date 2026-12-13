@@ -20,13 +20,14 @@ type state struct {
 }
 
 type contentBlock struct {
-	id, kind  string
-	text      strings.Builder
-	encrypted string
-	metadata  models.Meta
-	call      models.ToolCallPart
-	raw       strings.Builder
-	closed    bool
+	id, kind    string
+	text        strings.Builder
+	encrypted   string
+	metadata    models.Meta
+	call        models.ToolCallPart
+	raw         strings.Builder
+	closed      bool
+	replacement *string
 }
 
 func (s *state) Message() *models.Message {
@@ -38,6 +39,9 @@ func (s *state) Message() *models.Message {
 		case "reasoning":
 			content = append(content, models.ReasoningPart{Reasoning: block.text.String(), Encrypted: block.encrypted, ProviderMetadata: block.metadata})
 		case "tool":
+			if s.finish == models.FinishReasonBlocked || s.finish == models.FinishReasonError {
+				continue
+			}
 			if block.closed {
 				content = append(content, block.call)
 			} else {
@@ -148,9 +152,9 @@ func (s *state) endBlock(kind, id string) {
 	block.closed = true
 	switch kind {
 	case "text":
-		s.emit(models.TextEndPart{ID: id, ProviderMetadata: block.metadata})
+		s.emit(models.TextEndPart{ID: id, Text: block.replacement, ProviderMetadata: block.metadata})
 	case "reasoning":
-		s.emit(models.ReasoningEndPart{ID: id, Encrypted: block.encrypted, ProviderMetadata: block.metadata})
+		s.emit(models.ReasoningEndPart{ID: id, Reasoning: block.replacement, Encrypted: block.encrypted, ProviderMetadata: block.metadata})
 	}
 }
 func (s *state) complete(reason models.FinishReason) {

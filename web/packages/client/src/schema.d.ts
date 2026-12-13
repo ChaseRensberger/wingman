@@ -1284,6 +1284,7 @@ export interface components {
             version: string;
         };
         Capabilities: {
+            prompt_cache?: boolean;
             thinking?: boolean;
         };
         CatalogDTO: {
@@ -2546,6 +2547,7 @@ export interface components {
         };
         ToolDef: {
             description: string;
+            freeform?: boolean;
             input_schema: {
                 [key: string]: unknown;
             };

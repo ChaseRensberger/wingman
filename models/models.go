@@ -58,11 +58,13 @@ type MessageOrigin struct {
 type API string
 
 const (
-	APIOpenAIResponses   API = "openai_responses"
-	APIOpenAICompletions API = "openai_completions"
-	APIOpenAICompatible  API = "openai_compatible_chat"
-	APIAnthropicMessages API = "anthropic_messages"
-	APIGeminiGenerate    API = "gemini_generate"
+	APIOpenAIResponses    API = "openai_responses"
+	APIOpenAICompletions  API = "openai_completions"
+	APIOpenAICompatible   API = "openai_compatible_chat"
+	APIAnthropicMessages  API = "anthropic_messages"
+	APIGeminiGenerate     API = "gemini_generate"
+	APIGoogleInteractions API = "google_interactions"
+	APIBedrockConverse    API = "bedrock_converse"
 )
 
 // ------------------------------------------------------------------
@@ -700,10 +702,11 @@ func (m ModelRef) Ref() string {
 
 // Generation contains portable sampling/output knobs.
 type Generation struct {
-	MaxTokens   int      `json:"max_tokens,omitempty"`
-	Temperature *float64 `json:"temperature,omitempty"`
-	TopP        *float64 `json:"top_p,omitempty"`
-	Stop        []string `json:"stop,omitempty"`
+	ReasoningEffort string   `json:"reasoning_effort,omitempty"`
+	MaxTokens       int      `json:"max_tokens,omitempty"`
+	Temperature     *float64 `json:"temperature,omitempty"`
+	TopP            *float64 `json:"top_p,omitempty"`
+	Stop            []string `json:"stop,omitempty"`
 }
 
 // ProviderBag carries provider-specific request options keyed by provider ID.
@@ -729,6 +732,7 @@ type ResponseFormat struct {
 // ------------------------------------------------------------------
 
 type ToolDef struct {
+	Freeform    bool           `json:"freeform,omitempty"`
 	Name        string         `json:"name"`
 	Description string         `json:"description"`
 	InputSchema map[string]any `json:"input_schema"`
@@ -751,7 +755,8 @@ const (
 // ------------------------------------------------------------------
 
 type Capabilities struct {
-	Thinking bool `json:"thinking,omitempty"`
+	PromptCache bool `json:"prompt_cache,omitempty"`
+	Thinking    bool `json:"thinking,omitempty"`
 }
 
 // ------------------------------------------------------------------

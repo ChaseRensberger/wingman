@@ -206,6 +206,20 @@ func TestRegistryDefaultsModelIdentityAndAllowsMetadataOnlyProvider(t *testing.T
 	}
 }
 
+func TestRegistryPreservesProtocolEndpoints(t *testing.T) {
+	registry, err := provider.NewRegistry(map[string]provider.ProviderConfig{"opencode": {}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := registry.NewClient(map[string]string{"opencode": "key"}).Prepare(t.Context(), models.Request{Model: models.ModelRef{Provider: "opencode", ID: "claude-sonnet-5-5"}, Messages: []models.Message{models.NewUserText("hi")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.URL != "https://opencode.ai/inference/anthropic/v1/messages" {
+		t.Fatal(p.URL)
+	}
+}
+
 func TestRegistryProviderBaseURLOverridesBuiltInModelRoutes(t *testing.T) {
 	registry, err := provider.NewRegistry(map[string]provider.ProviderConfig{
 		openai.ID: {Options: provider.ProviderOptions{BaseURL: "https://gateway.test/v1"}},

@@ -547,6 +547,9 @@
       "Capabilities": {
         "additionalProperties": false,
         "properties": {
+          "prompt_cache": {
+            "type": "boolean"
+          },
           "thinking": {
             "type": "boolean"
           }
@@ -5056,6 +5059,9 @@
         "properties": {
           "description": {
             "type": "string"
+          },
+          "freeform": {
+            "type": "boolean"
           },
           "input_schema": {
             "additionalProperties": {},

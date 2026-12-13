@@ -103,6 +103,7 @@ type ProviderConfig struct {
 
 // ProviderOptions are runtime options for a provider route.
 type ProviderOptions struct {
+	Transport  string            `json:"transport,omitempty"`
 	BaseURL    string            `json:"baseURL,omitempty"`
 	Auth       *bool             `json:"auth,omitempty"`
 	AuthHeader string            `json:"authHeader,omitempty"`
@@ -139,6 +140,9 @@ func NewRegistry(configs map[string]ProviderConfig) (*Registry, error) {
 			return nil, fmt.Errorf("provider ID is required")
 		}
 		cfg := cloneConfig(configs[id])
+		if cfg.Options.Transport != "" && cfg.Options.Transport != "http" && cfg.Options.Transport != "websocket" {
+			return nil, fmt.Errorf("provider %q: invalid transport %q", id, cfg.Options.Transport)
+		}
 		meta, exists := metas[id]
 		if !exists {
 			meta = ProviderMeta{ID: id, Name: id, AuthTypes: []AuthType{{Type: "api_key"}}}
@@ -188,7 +192,12 @@ func NewRegistry(configs map[string]ProviderConfig) (*Registry, error) {
 		}
 		meta.BaseURL = baseURL
 		metas[id] = meta
-		overlays[id] = catalog.ProviderOverlay{BaseURL: baseURL, Models: cfg.Models}
+		overlay := overlays[id]
+		if cfg.Options.BaseURL != "" {
+			overlay.BaseURL = cfg.Options.BaseURL
+		}
+		overlay.Models = cfg.Models
+		overlays[id] = overlay
 		snapshot[id] = cfg
 	}
 	c, err := catalog.New(overlays)
