@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"encoding/xml"
 	"fmt"
 	"os"
@@ -75,6 +76,13 @@ func runServiceRestart(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
+	if err := restartServiceAndWait(ctx, stateDir); err != nil {
+		return err
+	}
+	return importServiceEnvironmentCredentials(ctx, stateDir)
+}
+
+func restartServiceAndWait(ctx context.Context, stateDir string) error {
 	switch runtime.GOOS {
 	case "linux":
 		if os.Geteuid() == 0 {
@@ -90,14 +98,23 @@ func runServiceRestart(ctx context.Context, cmd *cli.Command) error {
 	default:
 		return fmt.Errorf("wingman service restart supports Linux/systemd and macOS/launchd only")
 	}
-	if err := waitForServiceReady(ctx, stateDir); err != nil {
-		return err
-	}
-	return importServiceEnvironmentCredentials(ctx, stateDir)
+	return waitForServiceReady(ctx, stateDir)
 }
 
 func runServiceStatus(ctx context.Context, cmd *cli.Command) error {
 	stateDir, err := managedStateDir()
+	if cmd.Bool("json") {
+		if err != nil {
+			return err
+		}
+		probeCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+		result := daemonclient.Inspect(probeCtx, daemonstate.New(stateDir), version)
+		return json.NewEncoder(commandWriter(cmd)).Encode(struct {
+			Status       daemonclient.Status      `json:"status"`
+			Registration daemonstate.Registration `json:"registration,omitzero"`
+		}{result.Status, result.Registration})
+	}
 	if err == nil {
 		printDaemonStatus(ctx, daemonstate.New(stateDir))
 	}

@@ -83,6 +83,22 @@ func newCommand(cfg daemonconfig.Config) *cli.Command {
 				Name:  "service",
 				Usage: "Manage Wingman as a background service",
 				Commands: []*cli.Command{
+					{Name: "get", Usage: "Show service credentials (password hidden unless requested)", ArgsUsage: "[username|password]", Action: runServiceGet},
+					{
+						Name: "set", Usage: "Update credentials and restart a running service",
+						ArgsUsage: "username <value> | password [--stdin]",
+						Flags:     []cli.Flag{&cli.BoolFlag{Name: "stdin", Usage: "Read a password from standard input"}},
+						Action:    runServiceSet,
+					},
+					{Name: "unset", Usage: "Restore the default username or generate a new password and restart a running service", ArgsUsage: "username|password", Action: runServiceUnset},
+					{
+						Name: "logs", Usage: "Show recent managed daemon logs",
+						Flags: []cli.Flag{
+							&cli.IntFlag{Name: "lines", Aliases: []string{"n"}, Value: 100, Usage: "Number of recent lines"},
+							&cli.BoolFlag{Name: "follow", Aliases: []string{"f"}, Usage: "Stream new entries"},
+						},
+						Action: runServiceLogs,
+					},
 					{
 						Name:   "start",
 						Usage:  "Install and start Wingman as a background service",
@@ -102,6 +118,7 @@ func newCommand(cfg daemonconfig.Config) *cli.Command {
 					{
 						Name:   "status",
 						Usage:  "Show Wingman's background service status",
+						Flags:  []cli.Flag{&cli.BoolFlag{Name: "json", Usage: "Print daemon discovery status as JSON"}},
 						Action: runServiceStatus,
 					},
 				},

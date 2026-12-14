@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/gofrs/flock"
 )
@@ -43,6 +44,10 @@ func ServiceConfigPath() (string, error) {
 
 // EnsureServiceConfig loads or creates the managed-service credentials.
 func EnsureServiceConfig() (ServiceConfig, error) {
+	return UpdateServiceConfig(nil)
+}
+
+func UpdateServiceConfig(update func(*ServiceConfig) error) (ServiceConfig, error) {
 	dir, err := DefaultConfigDir()
 	if err != nil {
 		return ServiceConfig{}, err
@@ -57,17 +62,28 @@ func EnsureServiceConfig() (ServiceConfig, error) {
 	defer lock.Unlock()
 	path := filepath.Join(dir, serviceConfigFile)
 	contents, err := os.ReadFile(path)
+	var config ServiceConfig
 	if err == nil {
-		return decodeServiceConfig(contents)
-	}
-	if !os.IsNotExist(err) {
+		config, err = decodeServiceConfig(contents)
+		if err != nil || update == nil {
+			return config, err
+		}
+	} else if os.IsNotExist(err) {
+		config.Username = "wingman"
+		if err := config.ResetPassword(); err != nil {
+			return ServiceConfig{}, err
+		}
+	} else {
 		return ServiceConfig{}, fmt.Errorf("read service config: %w", err)
 	}
-	password, err := generatedPassword()
-	if err != nil {
+	if update != nil {
+		if err := update(&config); err != nil {
+			return ServiceConfig{}, err
+		}
+	}
+	if err := config.Validate(); err != nil {
 		return ServiceConfig{}, err
 	}
-	config := ServiceConfig{Username: "wingman", Password: password}
 	return config, writeServiceConfig(dir, config)
 }
 
@@ -108,6 +124,11 @@ func writeServiceConfig(dir string, config ServiceConfig) error {
 
 // Validate checks that service credentials are safe to use.
 func (c ServiceConfig) Validate() error {
+	for _, value := range []string{c.Username, c.Password} {
+		if !utf8.ValidString(value) || strings.ContainsAny(value, "\x00\r\n") {
+			return errors.New("service credentials must be single-line UTF-8 without NUL bytes")
+		}
+	}
 	if strings.TrimSpace(c.Username) == "" || strings.ContainsAny(c.Username, ":\r\n") {
 		return errors.New("service username must not be empty or contain colon or newlines")
 	}
@@ -117,12 +138,13 @@ func (c ServiceConfig) Validate() error {
 	return nil
 }
 
-func generatedPassword() (string, error) {
+func (c *ServiceConfig) ResetPassword() error {
 	bytes := make([]byte, 32)
 	if _, err := rand.Read(bytes); err != nil {
-		return "", fmt.Errorf("generate service password: %w", err)
+		return fmt.Errorf("generate service password: %w", err)
 	}
-	return base64.RawURLEncoding.EncodeToString(bytes), nil
+	c.Password = base64.RawURLEncoding.EncodeToString(bytes)
+	return nil
 }
 
 func decodeServiceConfig(contents []byte) (ServiceConfig, error) {
@@ -152,10 +174,19 @@ func decodeServiceConfig(contents []byte) (ServiceConfig, error) {
 }
 
 func shellQuote(value string) string {
-	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
+	if !strings.Contains(value, "'") {
+		return "'" + value + "'"
+	}
+	escaped := strings.NewReplacer(`\`, `\\`, `"`, `\"`, `$`, `\$`, "`", "\\`")
+	return `"` + escaped.Replace(value) + `"`
 }
 
 func shellUnquote(value string) (string, bool) {
+	if len(value) >= 2 && value[0] == '"' && value[len(value)-1] == '"' {
+		unescape := strings.NewReplacer(`\\`, `\`, `\"`, `"`, `\$`, `$`, "\\`", "`")
+		decoded := unescape.Replace(value[1 : len(value)-1])
+		return decoded, shellQuote(decoded) == value
+	}
 	if len(value) < 2 || value[0] != '\'' || value[len(value)-1] != '\'' {
 		return "", false
 	}

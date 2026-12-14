@@ -21,6 +21,7 @@ require (
 	github.com/urfave/cli/v3 v3.6.2
 	go.yaml.in/yaml/v4 v4.0.0-rc.2
 	golang.org/x/mod v0.37.0
+	golang.org/x/term v0.13.0
 	modernc.org/sqlite v1.44.3
 )
 
@@ -53,7 +54,6 @@ require (
 	golang.org/x/exp v0.0.0-20251023183803-a4bb9ffd2546 // indirect
 	golang.org/x/oauth2 v0.35.0 // indirect
 	golang.org/x/sys v0.47.0 // indirect
-	golang.org/x/term v0.13.0 // indirect
 	golang.org/x/text v0.40.0 // indirect
 	modernc.org/libc v1.67.6 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
