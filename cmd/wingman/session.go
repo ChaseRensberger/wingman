@@ -91,6 +91,19 @@ func listSessions(ctx context.Context, sdk *client.SDK) ([]api.Session, error) {
 	return decodeResponse[[]api.Session](sdk.ListSessions(ctx, nil))
 }
 
+func printSessions(cmd *cli.Command, items []api.Session) error {
+	out := commandWriter(cmd)
+	if cmd.Bool("json") {
+		return json.NewEncoder(out).Encode(items)
+	}
+	table := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(table, "ID\tUPDATED\tSTATUS\tTITLE")
+	for _, s := range items {
+		fmt.Fprintf(table, "%s\t%s\t%s\t%s\n", s.ID, s.UpdatedAt, s.RunStatus, s.Title)
+	}
+	return table.Flush()
+}
+
 func messageText(message models.Message) string {
 	var text strings.Builder
 	for _, part := range message.Content {
@@ -120,14 +133,7 @@ func manageSession(ctx context.Context, cmd *cli.Command) error {
 		if err != nil {
 			return err
 		}
-		if cmd.Bool("json") {
-			return enc.Encode(items)
-		}
-		fmt.Fprintln(table, "ID\tUPDATED\tSTATUS\tTITLE")
-		for _, s := range items {
-			fmt.Fprintf(table, "%s\t%s\t%s\t%s\n", s.ID, s.UpdatedAt, s.RunStatus, s.Title)
-		}
-		return table.Flush()
+		return printSessions(cmd, items)
 	case "create":
 		req, err := sessionLocation(cmd)
 		if err != nil {

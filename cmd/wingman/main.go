@@ -47,10 +47,14 @@ func loadConfig() (daemonconfig.Config, error) {
 }
 
 func main() {
-	cfg, err := loadConfig()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+	cfg := daemonconfig.Default()
+	if len(os.Args) < 2 || (os.Args[1] != "doctor" && os.Args[1] != "debug") {
+		var err error
+		cfg, err = loadConfig()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 	}
 
 	cmd := newCommand(cfg)
@@ -76,6 +80,10 @@ func newCommand(cfg daemonconfig.Config) *cli.Command {
 			modelsCommand(),
 			authCommand(),
 			mcpCommand(),
+			agentCommand(),
+			workspaceCommand(),
+			doctorCommand(),
+			debugCommand(),
 			skillsCommand(),
 			pluginsCommand(),
 			{
@@ -96,14 +104,7 @@ func newCommand(cfg daemonconfig.Config) *cli.Command {
 						Action:    runServiceSet,
 					},
 					{Name: "unset", Usage: "Reset a setting or rotate the password and restart a running service", ArgsUsage: serviceKeys, Action: runServiceUnset},
-					{
-						Name: "logs", Usage: "Show recent managed daemon logs",
-						Flags: []cli.Flag{
-							&cli.IntFlag{Name: "lines", Aliases: []string{"n"}, Value: 100, Usage: "Number of recent lines"},
-							&cli.BoolFlag{Name: "follow", Aliases: []string{"f"}, Usage: "Stream new entries"},
-						},
-						Action: runServiceLogs,
-					},
+					logsCommand(),
 					{
 						Name:   "start",
 						Usage:  "Install and start Wingman as a background service",
