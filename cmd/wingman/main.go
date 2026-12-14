@@ -83,14 +83,14 @@ func newCommand(cfg daemonconfig.Config) *cli.Command {
 				Name:  "service",
 				Usage: "Manage Wingman as a background service",
 				Commands: []*cli.Command{
-					{Name: "get", Usage: "Show service credentials (password hidden unless requested)", ArgsUsage: "[username|password]", Action: runServiceGet},
+					{Name: "get", Usage: "Show service settings (password hidden unless requested)", ArgsUsage: "[" + serviceKeys + "]", Action: serviceGet(cfg.Server)},
 					{
-						Name: "set", Usage: "Update credentials and restart a running service",
-						ArgsUsage: "username <value> | password [--stdin]",
+						Name: "set", Usage: "Save a setting and restart a running service",
+						ArgsUsage: "host|port|log-level|log-format|username <value> | password [--stdin]",
 						Flags:     []cli.Flag{&cli.BoolFlag{Name: "stdin", Usage: "Read a password from standard input"}},
 						Action:    runServiceSet,
 					},
-					{Name: "unset", Usage: "Restore the default username or generate a new password and restart a running service", ArgsUsage: "username|password", Action: runServiceUnset},
+					{Name: "unset", Usage: "Reset a setting or rotate the password and restart a running service", ArgsUsage: serviceKeys, Action: runServiceUnset},
 					{
 						Name: "logs", Usage: "Show recent managed daemon logs",
 						Flags: []cli.Flag{
@@ -213,11 +213,22 @@ func serveFlags(cfg daemonconfig.Config) []cli.Flag {
 func runServe(cfg daemonconfig.Config) cli.ActionFunc {
 	return func(ctx context.Context, cmd *cli.Command) error {
 		effective := cfg
-		effective.Server.Host = cmd.String("host")
-		effective.Server.Port = cmd.Int("port")
+		if cmd.Bool("register") {
+			settings, err := prepareServiceSettings(serviceFlags(cmd), true)
+			if err != nil {
+				return err
+			}
+			effective.Server, err = serviceServer(cfg.Server, settings)
+			if err != nil {
+				return err
+			}
+		} else {
+			effective.Server.Host = cmd.String("host")
+			effective.Server.Port = cmd.Int("port")
+			effective.Server.LogLevel = cmd.String("log-level")
+			effective.Server.LogFormat = cmd.String("log-format")
+		}
 		effective.Server.DB = cmd.String("db")
-		effective.Server.LogLevel = cmd.String("log-level")
-		effective.Server.LogFormat = cmd.String("log-format")
 		effective.Plugins.Dirs = append([]string(nil), cmd.StringSlice("plugin-dir")...)
 		if err := effective.Validate(); err != nil {
 			return fmt.Errorf("validate effective config: %w", err)
@@ -269,7 +280,7 @@ func runServe(cfg daemonconfig.Config) cli.ActionFunc {
 				stopServe()
 			}
 		}
-		addr := fmt.Sprintf("%s:%d", effective.Server.Host, effective.Server.Port)
+		addr := net.JoinHostPort(strings.TrimSuffix(strings.TrimPrefix(effective.Server.Host, "["), "]"), strconv.Itoa(effective.Server.Port))
 		listener, err := net.Listen("tcp", addr)
 		if err != nil {
 			return err

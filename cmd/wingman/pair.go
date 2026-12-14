@@ -51,8 +51,7 @@ func runPair(cfg daemonconfig.Config) cli.ActionFunc {
 
 func defaultServiceOptions(cfg daemonconfig.Config) serviceOptions {
 	return serviceOptions{
-		Host: cfg.Server.Host, Port: cfg.Server.Port, DB: cfg.Server.DB,
-		LogFormat: cfg.Server.LogFormat, LogLevel: cfg.Server.LogLevel,
+		DB:         cfg.Server.DB,
 		PluginDirs: append([]string(nil), cfg.Plugins.Dirs...),
 	}
 }

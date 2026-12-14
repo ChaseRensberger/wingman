@@ -17,8 +17,12 @@ const serviceConfigFile = "service.env"
 
 // ServiceConfig contains the private credentials for a managed service.
 type ServiceConfig struct {
-	Username string `json:"username"`
-	Password string `json:"password"`
+	Username  string  `json:"username"`
+	Password  string  `json:"password"`
+	Host      *string `json:"host,omitempty"`
+	Port      *string `json:"port,omitempty"`
+	LogLevel  *string `json:"log_level,omitempty"`
+	LogFormat *string `json:"log_format,omitempty"`
 }
 
 // DefaultConfigDir returns Wingman's XDG configuration directory.
@@ -77,8 +81,12 @@ func UpdateServiceConfig(update func(*ServiceConfig) error) (ServiceConfig, erro
 		return ServiceConfig{}, fmt.Errorf("read service config: %w", err)
 	}
 	if update != nil {
+		before := config
 		if err := update(&config); err != nil {
 			return ServiceConfig{}, err
+		}
+		if contents != nil && before == config {
+			return config, nil
 		}
 	}
 	if err := config.Validate(); err != nil {
@@ -102,6 +110,17 @@ func ReadServiceConfig() (ServiceConfig, error) {
 
 func writeServiceConfig(dir string, config ServiceConfig) error {
 	contents := []byte("WINGMAN_USERNAME=" + shellQuote(config.Username) + "\nWINGMAN_PASSWORD=" + shellQuote(config.Password) + "\n")
+	for _, entry := range []struct {
+		name  string
+		value *string
+	}{
+		{"WINGMAN_HOST", config.Host}, {"WINGMAN_PORT", config.Port},
+		{"WINGMAN_LOG_LEVEL", config.LogLevel}, {"WINGMAN_LOG_FORMAT", config.LogFormat},
+	} {
+		if entry.value != nil {
+			contents = append(contents, entry.name+"="+shellQuote(*entry.value)+"\n"...)
+		}
+	}
 	file, err := os.CreateTemp(dir, ".service-*")
 	if err != nil {
 		return err
@@ -163,6 +182,14 @@ func decodeServiceConfig(contents []byte) (ServiceConfig, error) {
 			config.Username = value
 		case "WINGMAN_PASSWORD":
 			config.Password = value
+		case "WINGMAN_HOST":
+			config.Host = &value
+		case "WINGMAN_PORT":
+			config.Port = &value
+		case "WINGMAN_LOG_LEVEL":
+			config.LogLevel = &value
+		case "WINGMAN_LOG_FORMAT":
+			config.LogFormat = &value
 		default:
 			return ServiceConfig{}, fmt.Errorf("decode service config: unknown environment entry %q", key)
 		}

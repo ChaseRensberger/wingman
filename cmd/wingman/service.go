@@ -25,11 +25,8 @@ const (
 )
 
 type serviceOptions struct {
-	Host           string
-	Port           int
+	Settings       map[string]string
 	DB             string
-	LogFormat      string
-	LogLevel       string
 	ConsoleDevURL  string
 	Ephemeral      bool
 	PluginDirs     []string
@@ -53,8 +50,7 @@ func runServiceStartWithOptions(ctx context.Context, options serviceOptions) err
 
 func serviceOptionsFromCommand(cmd *cli.Command) serviceOptions {
 	return serviceOptions{
-		Host: cmd.String("host"), Port: cmd.Int("port"), DB: cmd.String("db"),
-		LogFormat: cmd.String("log-format"), LogLevel: cmd.String("log-level"),
+		Settings: serviceFlags(cmd), DB: cmd.String("db"),
 		ConsoleDevURL: cmd.String("console-dev-url"), Ephemeral: cmd.Bool("ephemeral"),
 		PluginDirs: append([]string(nil), cmd.StringSlice("plugin-dir")...), DisablePlugins: cmd.Bool("no-plugins"),
 	}
@@ -146,7 +142,7 @@ func runLinuxStart(ctx context.Context, options serviceOptions) error {
 	if err != nil {
 		return err
 	}
-	_, err = daemonstate.EnsureServiceConfig()
+	_, err = prepareServiceSettings(options.Settings, false)
 	if err != nil {
 		return err
 	}
@@ -224,7 +220,7 @@ func runDarwinStart(ctx context.Context, options serviceOptions) error {
 	if err != nil {
 		return err
 	}
-	_, err = daemonstate.EnsureServiceConfig()
+	_, err = prepareServiceSettings(options.Settings, false)
 	if err != nil {
 		return err
 	}
@@ -290,7 +286,7 @@ func serveArgs(exe string, cmd *cli.Command, stateDir string) []string {
 }
 
 func serveArgsForOptions(exe string, options serviceOptions, stateDir string) []string {
-	args := []string{exe, "serve", "--register", "--state-dir", stateDir, "--host", options.Host, "--port", fmt.Sprint(options.Port), "--log-format", options.LogFormat, "--log-level", options.LogLevel}
+	args := []string{exe, "serve", "--register", "--state-dir", stateDir}
 	if options.DB != "" {
 		args = append(args, "--db", options.DB)
 	}
