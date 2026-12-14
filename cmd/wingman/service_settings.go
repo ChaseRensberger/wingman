@@ -162,7 +162,7 @@ func runServiceSet(ctx context.Context, cmd *cli.Command) error {
 			return nil
 		})
 	case args.First() == "password" && args.Len() == 1:
-		password, err := readServicePassword(cmd)
+		password, err := readSecret(cmd, "password", true)
 		if err != nil {
 			return err
 		}
@@ -175,7 +175,7 @@ func runServiceSet(ctx context.Context, cmd *cli.Command) error {
 	}
 }
 
-func readServicePassword(cmd *cli.Command) (string, error) {
+func readSecret(cmd *cli.Command, label string, confirmInput bool) (string, error) {
 	if cmd.Bool("stdin") {
 		const max = 4096
 		data, err := io.ReadAll(io.LimitReader(cmd.Root().Reader, max+3))
@@ -184,13 +184,13 @@ func readServicePassword(cmd *cli.Command) (string, error) {
 		}
 		password := strings.TrimSuffix(strings.TrimSuffix(string(data), "\n"), "\r")
 		if len(password) > max {
-			return "", fmt.Errorf("password exceeds %d bytes", max)
+			return "", fmt.Errorf("%s exceeds %d bytes", label, max)
 		}
 		return password, nil
 	}
 	fd := int(os.Stdin.Fd())
 	if !term.IsTerminal(fd) {
-		return "", errors.New("password prompt requires a terminal; use --stdin")
+		return "", fmt.Errorf("%s prompt requires a terminal; use --stdin", label)
 	}
 	prompt := func(label string) (string, error) {
 		fmt.Fprint(cmd.Root().ErrWriter, label)
@@ -198,11 +198,14 @@ func readServicePassword(cmd *cli.Command) (string, error) {
 		fmt.Fprintln(cmd.Root().ErrWriter)
 		return string(data), err
 	}
-	password, err := prompt("New password: ")
+	if !confirmInput {
+		return prompt(label + ": ")
+	}
+	password, err := prompt("New " + label + ": ")
 	if err != nil {
 		return "", err
 	}
-	confirm, err := prompt("Confirm password: ")
+	confirm, err := prompt("Confirm " + label + ": ")
 	if err != nil {
 		return "", err
 	}

@@ -73,6 +73,9 @@ func newCommand(cfg daemonconfig.Config) *cli.Command {
 			apiCommand(),
 			promptCommand(),
 			sessionCommand(),
+			modelsCommand(),
+			authCommand(),
+			mcpCommand(),
 			skillsCommand(),
 			pluginsCommand(),
 			{
