@@ -71,6 +71,8 @@ func newCommand(cfg daemonconfig.Config) *cli.Command {
 		Usage: "The open-source client-agnostic agent harness",
 		Commands: []*cli.Command{
 			apiCommand(),
+			promptCommand(),
+			sessionCommand(),
 			skillsCommand(),
 			pluginsCommand(),
 			{
