@@ -44,13 +44,13 @@ func pluginsCommand() *cli.Command {
 		{Name: "install", Aliases: []string{"add"}, Usage: "Download and activate a plugin from the configured catalog", Arguments: argument("source"), Action: manage("install")},
 		{Name: "update", Usage: "Update an installed plugin from its catalog", Arguments: argument("source"), Action: manage("update")},
 		{Name: "remove", Usage: "Remove an installed plugin", Arguments: argument("source"), Action: manage("remove")},
-		{Name: "list", Usage: "List installed plugin packages", Action: func(ctx context.Context, cmd *cli.Command) error {
+		{Name: "list", Usage: "List installed plugin packages", Flags: []cli.Flag{jsonFlag()}, Action: func(ctx context.Context, cmd *cli.Command) error {
 			return pluginAPI(ctx, cmd, http.MethodGet, "/rpc-plugins/packages", nil)
 		}},
-		{Name: "inspect", Usage: "Inspect active plugin capabilities and diagnostics", Action: func(ctx context.Context, cmd *cli.Command) error {
+		{Name: "inspect", Usage: "Inspect active plugin capabilities and diagnostics", Flags: []cli.Flag{jsonFlag()}, Action: func(ctx context.Context, cmd *cli.Command) error {
 			return pluginAPI(ctx, cmd, http.MethodGet, "/rpc-plugins", nil)
 		}},
-		{Name: "search", Usage: "Search the configured plugin catalog", Arguments: argument("query"), Action: func(ctx context.Context, cmd *cli.Command) error {
+		{Name: "search", Usage: "Search the configured plugin catalog", Flags: []cli.Flag{jsonFlag()}, Arguments: argument("query"), Action: func(ctx context.Context, cmd *cli.Command) error {
 			return pluginAPI(ctx, cmd, http.MethodGet, "/rpc-plugins/catalog?query="+url.QueryEscape(cmd.StringArgs("query")[0]), nil)
 		}},
 		{Name: "trust", Usage: "Allow a project's plugins to execute with the server's permissions", Arguments: argument("directory"), Action: trust(true)},

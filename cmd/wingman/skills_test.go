@@ -1,13 +1,80 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	daemonconfig "github.com/chaserensberger/wingman/internal/config"
 )
+
+func TestSkillManagementScopeAndRemoval(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	run := func(args ...string) (string, error) {
+		t.Helper()
+		cmd := newCommand(daemonconfig.Default())
+		var out bytes.Buffer
+		cmd.Writer = &out
+		err := cmd.Run(t.Context(), append([]string{"wingman"}, args...))
+		return out.String(), err
+	}
+	for _, global := range []bool{false, true} {
+		root, err := skillInstallRoot(global)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := installSkill(t.Context(), "https://example.org/review.git", root, fakeSkillGit(t, "Review this.")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out, err := run("__complete", "skills", "remove", "review", "--"); err != nil || out != "" {
+		t.Fatalf("completion: %q %v", out, err)
+	}
+	if out, err := run("skills", "list", "--json"); err != nil || !json.Valid([]byte(out)) || !strings.Contains(out, `"id":"review"`) || strings.Contains(out, "Review this.") {
+		t.Fatalf("summary: %q %v", out, err)
+	}
+	root, err := skillInstallRoot(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nested := filepath.Join(root, "review", "nested")
+	if err := os.MkdirAll(nested, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(nested, "SKILL.md"), []byte("nested"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run("skills", "remove", "review"); err == nil {
+		t.Fatal("removed a skill containing another skill")
+	}
+	for _, id := range []string{"nested", "review"} {
+		if _, err := run("skills", "remove", id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out, err := run("skills", "inspect", "review", "--global"); err != nil || !strings.Contains(out, "Review this.") {
+		t.Fatalf("global: %q %v", out, err)
+	}
+	outside := filepath.Join(t.TempDir(), "linked.md")
+	if err := os.WriteFile(outside, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "linked.md")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run("skills", "remove", "linked"); err == nil {
+		t.Fatal("removed a linked file")
+	}
+	if data, err := os.ReadFile(outside); err != nil || string(data) != "keep" {
+		t.Fatal("modified external file")
+	}
+}
 
 func TestInstallSkill(t *testing.T) {
 	root := t.TempDir()

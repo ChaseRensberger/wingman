@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -71,12 +72,17 @@ func main() {
 
 func newCommand(cfg daemonconfig.Config) *cli.Command {
 	return &cli.Command{
-		Name:  "wingman",
-		Usage: "The open-source client-agnostic agent harness",
+		Name:    "wingman",
+		Version: version,
+		Usage:   "The open-source client-agnostic agent harness",
 		Commands: []*cli.Command{
+			completionCommand(),
+			{Name: "__complete", Hidden: true, SkipFlagParsing: true, Action: completionCandidates},
 			apiCommand(),
 			promptCommand(),
 			sessionCommand(),
+			requestCommand("permission"),
+			requestCommand("question"),
 			modelsCommand(),
 			authCommand(),
 			mcpCommand(),
@@ -96,7 +102,7 @@ func newCommand(cfg daemonconfig.Config) *cli.Command {
 				Name:  "service",
 				Usage: "Manage Wingman as a background service",
 				Commands: []*cli.Command{
-					{Name: "get", Usage: "Show service settings (password hidden unless requested)", ArgsUsage: "[" + serviceKeys + "]", Action: serviceGet(cfg.Server)},
+					{Name: "get", Usage: "Show service settings (password hidden unless requested)", ArgsUsage: "[" + serviceKeys + "]", Flags: []cli.Flag{jsonFlag()}, Action: serviceGet(cfg.Server)},
 					{
 						Name: "set", Usage: "Save a setting and restart a running service",
 						ArgsUsage: "host|port|log-level|log-format|username <value> | password [--stdin]",
@@ -132,16 +138,21 @@ func newCommand(cfg daemonconfig.Config) *cli.Command {
 			{
 				Name:  "version",
 				Usage: "Print version information",
+				Flags: []cli.Flag{jsonFlag()},
 				Action: func(ctx context.Context, cmd *cli.Command) error {
-					fmt.Printf("wingman %s (commit: %s, built: %s)\n", version, commit, date)
-					return nil
+					if cmd.Bool("json") {
+						return json.NewEncoder(commandWriter(cmd)).Encode(map[string]string{"version": version, "commit": commit, "built": date})
+					}
+					_, err := fmt.Fprintf(commandWriter(cmd), "wingman %s (commit: %s, built: %s)\n", version, commit, date)
+					return err
 				},
 			},
 			{
-				Name:   "update",
-				Usage:  "Install a verified Wingman release",
-				Flags:  updateFlags(),
-				Action: runUpdate,
+				Name:    "update",
+				Aliases: []string{"upgrade"},
+				Usage:   "Install a verified Wingman release",
+				Flags:   updateFlags(),
+				Action:  runUpdate,
 			},
 			{
 				Name:   "pair",

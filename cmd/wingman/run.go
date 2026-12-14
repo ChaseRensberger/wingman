@@ -26,6 +26,7 @@ func promptCommand() *cli.Command {
 		Name: "run", Usage: "Send a prompt or piped text to an agent", ArgsUsage: "[message...]",
 		DisableSliceFlagSeparator: true,
 		Flags: append(sessionFlags(),
+			jsonFlag(),
 			&cli.StringFlag{Name: "agent", Aliases: []string{"a"}, Usage: "Agent ID or name (defaults to Build for new sessions)"},
 			&cli.StringFlag{Name: "model", Aliases: []string{"m"}, Usage: "Model reference (provider/model)"},
 			&cli.StringFlag{Name: "session", Aliases: []string{"s"}, Usage: "Resume a session by ID"},
@@ -138,6 +139,12 @@ func runPrompt(ctx context.Context, cmd *cli.Command) error {
 		return errors.New("--title requires a new persistent session")
 	}
 	format := cmd.String("format")
+	if cmd.Bool("json") {
+		if cmd.IsSet("format") && format != "json" {
+			return errors.New("--json conflicts with --format " + format)
+		}
+		format = "json"
+	}
 	if format != "text" && format != "json" && format != "jsonl" {
 		return errors.New("--format must be text, json, or jsonl")
 	}

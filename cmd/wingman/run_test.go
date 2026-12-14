@@ -19,6 +19,7 @@ import (
 	daemonconfig "github.com/chaserensberger/wingman/internal/config"
 	"github.com/chaserensberger/wingman/internal/daemonstate"
 	"github.com/chaserensberger/wingman/models"
+	"github.com/chaserensberger/wingman/question"
 	"github.com/chaserensberger/wingman/server"
 	"github.com/chaserensberger/wingman/store"
 )
@@ -107,6 +108,22 @@ func TestRunAndSessionCLI(t *testing.T) {
 	}
 	if events := run("", "session", "events", id); !strings.Contains(events, "session.run.completed") {
 		t.Fatal("missing completed event")
+	}
+	other := run("", "session", "create")
+	if _, err := db.CreatePermissionRequest(ctx, store.PermissionRequest{SessionID: other, Action: "read", Resources: []string{"example.txt"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.CreateQuestion(ctx, question.Question{SessionID: other, Questions: []question.Prompt{{Header: "Topic", Question: "Which topic?"}}}); err != nil {
+		t.Fatal(err)
+	}
+	for kind, want := range map[string]string{"permission": "example.txt", "question": "Which topic?"} {
+		all := run("", kind, "list", "--pending", "--json")
+		if !json.Valid([]byte(all)) || !strings.Contains(all, other) || !strings.Contains(all, want) {
+			t.Fatalf("unexpected %s list: %s", kind, all)
+		}
+		if got := run("", kind, "list", "-s", id, "--json"); got != "[]" {
+			t.Fatalf("%s crossed sessions: %s", kind, got)
+		}
 	}
 	run("", "session", "delete", id)
 }

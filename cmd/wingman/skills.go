@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"text/tabwriter"
 
 	"github.com/chaserensberger/wingman/internal/daemonstate"
 	"github.com/chaserensberger/wingman/skill"
@@ -18,25 +20,29 @@ import (
 type skillGitRunner func(context.Context, string, ...string) ([]byte, error)
 
 type installedSkill struct {
-	ID       string
-	Target   string
-	Revision string
+	ID       string `json:"id"`
+	Target   string `json:"target"`
+	Revision string `json:"revision"`
 }
 
 func skillsCommand() *cli.Command {
+	flags := func() []cli.Flag {
+		return []cli.Flag{&cli.BoolFlag{Name: "global", Usage: "Use the global skill directory instead of .wingman/skills"}, jsonFlag()}
+	}
 	return &cli.Command{
 		Name:  "skills",
 		Usage: "Manage local Agent Skills",
 		Commands: []*cli.Command{
+			{Name: "list", Usage: "List installed skills", Flags: flags(), Action: manageSkills},
+			{Name: "inspect", Usage: "Show a skill's metadata and instructions", ArgsUsage: "<id>", Flags: flags(), Action: manageSkills},
+			{Name: "remove", Usage: "Remove a skill file or directory", ArgsUsage: "<id>", Flags: flags(), Action: manageSkills},
 			{
 				Name:      "add",
 				Usage:     "Install one skill from an HTTPS Git repository",
 				ArgsUsage: "<repository-url>",
 				Arguments: []cli.Argument{&cli.StringArgs{Name: "source", Min: 1, Max: 1}},
-				Flags: []cli.Flag{
-					&cli.BoolFlag{Name: "global", Usage: "Install in the global skill directory"},
-				},
-				Action: runSkillsAdd,
+				Flags:     flags(),
+				Action:    runSkillsAdd,
 			},
 		},
 	}
@@ -51,8 +57,107 @@ func runSkillsAdd(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Installed skill %q at %s (commit %s)\n", installed.ID, installed.Target, installed.Revision)
-	return nil
+	if cmd.Bool("json") {
+		return json.NewEncoder(commandWriter(cmd)).Encode(installed)
+	}
+	_, err = fmt.Fprintf(commandWriter(cmd), "Installed skill %q at %s (commit %s)\n", installed.ID, installed.Target, installed.Revision)
+	return err
+}
+
+type skillSummary struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Location    string `json:"location"`
+}
+
+func manageSkills(_ context.Context, cmd *cli.Command) error {
+	args := cmd.Args()
+	if cmd.Name == "list" && args.Present() || cmd.Name != "list" && (args.Len() != 1 || args.First() == "") {
+		return fmt.Errorf("usage: %s %s [--global] [--json]", cmd.FullName(), cmd.ArgsUsage)
+	}
+	root, err := skillInstallRoot(cmd.Bool("global"))
+	if err != nil {
+		return err
+	}
+	items, err := skill.Discover(root)
+	if err != nil {
+		return err
+	}
+	out := commandWriter(cmd)
+	if cmd.Name == "list" {
+		summaries := make([]skillSummary, 0, len(items))
+		for _, s := range items {
+			summaries = append(summaries, skillSummary{s.ID, s.Name, s.Description, s.Location})
+		}
+		if cmd.Bool("json") {
+			return json.NewEncoder(out).Encode(summaries)
+		}
+		table := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
+		fmt.Fprintln(table, "ID\tNAME\tDESCRIPTION")
+		for _, s := range summaries {
+			fmt.Fprintf(table, "%s\t%s\t%s\n", s.ID, s.Name, s.Description)
+		}
+		return table.Flush()
+	}
+	for _, s := range items {
+		if s.ID != args.First() {
+			continue
+		}
+		if cmd.Name == "inspect" {
+			if cmd.Bool("json") {
+				return json.NewEncoder(out).Encode(s)
+			}
+			_, err := fmt.Fprintf(out, "%s  %s\n%s\n%s\n\n%s\n", s.ID, s.Name, s.Location, s.Description, s.Content)
+			return err
+		}
+		if err := removeSkill(root, s, items); err != nil {
+			return err
+		}
+		if cmd.Bool("json") {
+			return json.NewEncoder(out).Encode(map[string]string{"id": s.ID, "status": "removed"})
+		}
+		_, err := fmt.Fprintln(out, "Removed skill", s.ID)
+		return err
+	}
+	return fmt.Errorf("skill %q not found in %s", args.First(), root)
+}
+
+func removeSkill(root string, s skill.Skill, items []skill.Skill) error {
+	base, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return err
+	}
+	target := s.Location
+	if s.BaseDir == base {
+		file := filepath.Base(target)
+		if filepath.Dir(target) != base || strings.TrimSuffix(file, filepath.Ext(file)) != s.ID || !strings.EqualFold(filepath.Ext(file), ".md") {
+			return fmt.Errorf("cannot remove linked skill %q", s.ID)
+		}
+	} else {
+		target = s.BaseDir
+		if filepath.Base(target) != s.ID || s.Location != filepath.Join(target, "SKILL.md") {
+			return fmt.Errorf("cannot remove linked skill %q", s.ID)
+		}
+		for _, other := range items {
+			if other.ID != s.ID && strings.HasPrefix(other.Location, target+string(filepath.Separator)) {
+				return fmt.Errorf("skill %q contains another skill %q", s.ID, other.ID)
+			}
+		}
+	}
+	rel, err := filepath.Rel(base, target)
+	if err != nil || !filepath.IsLocal(rel) || rel == "." {
+		return fmt.Errorf("invalid skill path for %q", s.ID)
+	}
+	dir, err := os.OpenRoot(base)
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	if s.BaseDir == base {
+		return dir.Remove(rel)
+	}
+	return dir.RemoveAll(rel)
 }
 
 func skillInstallRoot(global bool) (string, error) {

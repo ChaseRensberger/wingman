@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -133,6 +134,9 @@ func serviceGet(defaults daemonconfig.ServerConfig) cli.ActionFunc {
 		}
 		out := commandWriter(cmd)
 		if !args.Present() {
+			if cmd.Bool("json") {
+				return json.NewEncoder(out).Encode(values)
+			}
 			for _, key := range strings.Split(serviceKeys, "|") {
 				fmt.Fprintf(out, "%-10s %s\n", key, values[key])
 			}
@@ -144,6 +148,9 @@ func serviceGet(defaults daemonconfig.ServerConfig) cli.ActionFunc {
 		}
 		if args.First() == "password" {
 			value = config.Password
+		}
+		if cmd.Bool("json") {
+			return json.NewEncoder(out).Encode(map[string]string{args.First(): value})
 		}
 		_, err = fmt.Fprintln(out, value)
 		return err
