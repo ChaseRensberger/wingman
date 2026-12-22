@@ -14,12 +14,12 @@ provider/model
 Examples:
 
 ```text
-anthropic/claude-sonnet-5-5
+anthropic/claude-sonnet-5-6
 openai/gpt-6.1-terra
 google/gemini-4-hydrogen
 openrouter/moonshotai/kimi-k3.1-pro
 deepseek/deepseek-v4-pro
-opencode/claude-sonnet-5-5
+opencode/claude-sonnet-5-6
 opencode-go/kimi-k3.1-pro
 ```
 
@@ -61,7 +61,7 @@ Agents can have a default `model_ref`:
   "name": "Assistant",
   "instructions": "Be concise and helpful.",
   "tools": ["read", "glob", "grep"],
-  "model_ref": "anthropic/claude-sonnet-5-5"
+  "model_ref": "anthropic/claude-sonnet-5-6"
 }
 ```
 

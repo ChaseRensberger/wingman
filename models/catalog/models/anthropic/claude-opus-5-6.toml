@@ -1,5 +1,5 @@
 lab = "anthropic"
-name = "Claude Opus 5.5"
+name = "Claude Opus 5.6"
 description = "Anthropic's flagship Claude model for demanding agent work."
-release_date = "2026-09-22"
-last_updated = "2026-09-22"
+release_date = "2026-12-21"
+last_updated = "2026-12-21"

@@ -211,7 +211,7 @@ func TestRegistryPreservesProtocolEndpoints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := registry.NewClient(map[string]string{"opencode": "key"}).Prepare(t.Context(), models.Request{Model: models.ModelRef{Provider: "opencode", ID: "claude-sonnet-5-5"}, Messages: []models.Message{models.NewUserText("hi")}})
+	p, err := registry.NewClient(map[string]string{"opencode": "key"}).Prepare(t.Context(), models.Request{Model: models.ModelRef{Provider: "opencode", ID: "claude-sonnet-5-6"}, Messages: []models.Message{models.NewUserText("hi")}})
 	if err != nil {
 		t.Fatal(err)
 	}

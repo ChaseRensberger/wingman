@@ -280,7 +280,7 @@ function ReliableExecutionSection() {
             <ExecutionRow
               state="02"
               title="Model attempt"
-              detail="anthropic/claude-sonnet-5-5 · 1,248 tokens"
+              detail="anthropic/claude-sonnet-5-6 · 1,248 tokens"
             />
             <ExecutionRow state="03" title="Tool use" detail="bash · authorized · completed" />
             <ExecutionRow

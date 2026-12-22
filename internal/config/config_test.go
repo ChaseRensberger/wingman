@@ -117,7 +117,7 @@ func TestLoadExample(t *testing.T) {
 		model    string
 	}{
 		{"openai", "http://169.254.169.254/gateway/llm/openai/v1", "gpt-6.1-terra"},
-		{"anthropic", "http://169.254.169.254/gateway/llm/anthropic/v1", "claude-sonnet-5-5"},
+		{"anthropic", "http://169.254.169.254/gateway/llm/anthropic/v1", "claude-sonnet-5-6"},
 	} {
 		configured, ok := cfg.Provider[route.provider]
 		if !ok || configured.Options.BaseURL != route.baseURL || configured.Options.Auth == nil || *configured.Options.Auth || len(configured.Models) != 0 {

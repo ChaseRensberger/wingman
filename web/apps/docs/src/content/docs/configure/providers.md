@@ -106,4 +106,4 @@ See [Configuration Schema](/reference/config-schema#provider) for route fields a
 
 The [example configuration](https://github.com/chaserensberger/wingman/blob/main/wingman.example.json) routes OpenAI and Anthropic through exe.dev without provider keys.
 The Anthropic gateway base URL is `http://169.254.169.254/gateway/llm/anthropic/v1`.
-These addresses work inside exe.dev boxes. Keep normal references such as `openai/gpt-6.1-terra` and `anthropic/claude-sonnet-5-5`.
+These addresses work inside exe.dev boxes. Keep normal references such as `openai/gpt-6.1-terra` and `anthropic/claude-sonnet-5-6`.

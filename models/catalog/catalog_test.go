@@ -31,8 +31,8 @@ func TestUpdatedAnthropicAndOpenAIModels(t *testing.T) {
 	for _, tc := range []struct {
 		provider, id, name string
 	}{
-		{"anthropic", "claude-opus-5-5", "Claude Opus 5.5"},
-		{"anthropic", "claude-sonnet-5-5", "Claude Sonnet 5.5"},
+		{"anthropic", "claude-opus-5-6", "Claude Opus 5.6"},
+		{"anthropic", "claude-sonnet-5-6", "Claude Sonnet 5.6"},
 		{"openai", "gpt-6.2-sol", "GPT-6.2 Sol"},
 		{"openai", "gpt-6-luna", "GPT-6 Luna"},
 	} {
@@ -53,6 +53,8 @@ func TestUpdatedAnthropicAndOpenAIModels(t *testing.T) {
 	for _, tc := range []struct{ provider, id string }{
 		{"anthropic", "claude-opus-5"},
 		{"anthropic", "claude-sonnet-5"},
+		{"anthropic", "claude-opus-5-5"},
+		{"anthropic", "claude-sonnet-5-5"},
 		{"openai", "gpt-6-astra"},
 		{"openai", "gpt-6.1-sol"},
 		{"openai", "gpt-5.6-terra"},

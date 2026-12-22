@@ -138,7 +138,7 @@ func TestBedrockThinkingByModel(t *testing.T) {
 		{"us.anthropic.claude-sonnet-4-5-20250929-v1:0", "enabled"},
 		{"anthropic.claude-3-7-sonnet-20250219-v1:0", "enabled"},
 		{"anthropic.claude-sonnet-4-6", "adaptive"},
-		{"anthropic.claude-opus-5-5", "adaptive"},
+		{"anthropic.claude-opus-5-6", "adaptive"},
 	} {
 		body, err := (Bedrock{}).Body(models.ModelInfo{ID: tc.id}, models.Request{MaxOutputTokens: 2048, Generation: models.Generation{ReasoningEffort: "high"}})
 		if err != nil {
@@ -164,7 +164,7 @@ func TestCacheTargets(t *testing.T) {
 	}{
 		{Bedrock{}, "aws", "us.anthropic.claude-sonnet-4-6", "cachePoint", 3},
 		{Bedrock{}, "aws", "amazon.nova-lite-v1:0", "cachePoint", 0},
-		{Chat{}, "openrouter", "anthropic/claude-sonnet-5.5", "cache_control", 3},
+		{Chat{}, "openrouter", "anthropic/claude-sonnet-5.6", "cache_control", 3},
 		{Chat{}, "openrouter", "openai/gpt-6.1-terra", "cache_control", 0},
 	} {
 		req := models.Request{System: "system", Messages: []models.Message{models.NewUserText("hi")}, Tools: []models.ToolDef{{Name: "lookup", InputSchema: map[string]any{"type": "object"}}}, Capabilities: models.Capabilities{PromptCache: true}}
