@@ -1,16 +1,11 @@
 ---
-title: "Plugin Capabilities"
+title: "Plugin capabilities"
 description: "Extension methods for Go and external plugins."
 ---
 
-# Plugin Capabilities
+# Plugin capabilities
 
-Go plugins add tools, hooks, actions, and custom message parts to embedded sessions.
-A hook is a function called at a session event.
-Native executable plugins use the [Go SDK](/extend/go-executable-plugins). They support tools, the hooks listed below, actions, model providers, custom operations, progress, cancellation, and health reports.
-Custom message parts cross the process boundary as opaque JSON. The executable declares their names and can declare a context boundary.
-
-Executable plugins also support [runtime transforms, prompt and HTTP hooks, sign-in methods, and event subscriptions](/extend/plugin-runtime).
+[Embedded plugins](/extend/plugin-quickstart) register hooks directly on a Go session. [Executable plugins](/extend/go-executable-plugins) run in a separate process and can also supply model providers, custom operations, and [runtime transforms](/extend/plugin-runtime).
 
 ## Go registration methods
 

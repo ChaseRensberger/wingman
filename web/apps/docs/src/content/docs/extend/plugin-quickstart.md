@@ -1,16 +1,13 @@
 ---
-title: "Go Plugin Quickstart"
+title: "Embedded plugins"
 description: "Create a Go plugin that logs session events."
 ---
 
-# Go Plugin Quickstart
+# Embedded plugins
 
-Go plugins run in an embedded application or custom binary.
-They implement `plugin.Plugin`. The standard `wingman serve` binary does not load Go packages from disk.
+This plugin logs each event in an embedded Go session. To add a plugin to the standard Wingman server, [build an executable](/extend/go-executable-plugins).
 
 ## Create the plugin
-
-This package logs each event type:
 
 ```go
 package traceplugin

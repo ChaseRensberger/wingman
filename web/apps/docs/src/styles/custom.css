@@ -1,10 +1,9 @@
-@import "@fontsource-variable/fira-code";
+@import "@wingman/core/fonts.css";
 
 :root {
   --radius: 0.3rem;
-  --font-mono: "Fira Code Variable", ui-monospace, monospace;
-  --sl-font: var(--font-mono);
-  --sl-font-mono: var(--font-mono);
+  --sl-font: var(--wingman-sans);
+  --sl-font-mono: var(--wingman-mono);
 
   --background: oklch(0.141 0.005 285.823);
   --foreground: oklch(0.985 0 0);

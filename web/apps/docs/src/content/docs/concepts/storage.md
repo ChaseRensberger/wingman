@@ -1,41 +1,23 @@
 ---
 title: "Storage"
-description: "Choose a database and understand what Wingman saves."
+description: "Choose a database and protect saved conversations and credentials."
 ---
 
 # Storage
 
-Wingman saves agents, conversations, runs, and provider credentials in a SQLite database.
-The default path is `~/.local/share/wingman/wingman.db`.
+Wingman stores sessions, agents, tool results, and provider credentials in SQLite. Protect the database and its backups as you would a password.
 
-To use another database, start the server with `--db`:
+The default database is `~/.local/share/wingman/wingman.db`. To select another file:
 
 ```bash
 wingman serve --db /absolute/path/to/wingman.db
 ```
 
-Saved runs retain their accepted input and configuration. Later agent edits or session moves do not change queued work.
-Deleting a session permanently removes its history and related execution records.
-See [Sessions](/concepts/sessions) for recovery behavior.
-
-## Run without storage
-
-Ephemeral mode does not save runs or conversations:
-
-```bash
-wingman serve --ephemeral
-```
-
-In this mode, use `POST /run` with an inline agent. Endpoints for stored resources return `501 Not Implemented`.
-Supply provider keys through the server environment. See [Providers](/configure/providers#environment-variables).
-
 ## Conversation history
 
-Wingman saves messages, model attempts, tool results, permission decisions, and session events.
-Use the session API to read these records. Database tables are not a public API.
+Compaction summarizes older messages for the model. The original messages remain available through the [session API](/reference/referenceapi#session-responses). Deleting a session permanently removes its history and run records.
 
-The standard server includes conversation compaction, which replaces older model context with a summary.
-Earlier messages remain in the database and session history API. Compaction does not delete them.
+To disable storage for the whole server, use [ephemeral mode](/use-wingman/run-server#storage).
 
 ## Database upgrades
 

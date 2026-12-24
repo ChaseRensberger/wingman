@@ -1,120 +1,37 @@
 ---
-title: "MCP Servers"
+title: "MCP servers"
 description: "Connect Model Context Protocol servers and use their tools with Wingman agents."
 ---
 
-# Configure MCP Servers
+# MCP servers
 
-Model Context Protocol (MCP) connects agents to external tools.
-Add servers to `~/.config/wingman/wingman.json`.
-Their tools then become available to Wingman agents. If `XDG_CONFIG_HOME` is set, use `$XDG_CONFIG_HOME/wingman/wingman.json` instead.
+Connect a Model Context Protocol (MCP) server to make its tools available to agents. Only configure local commands you trust. Wingman runs them with the server’s permissions.
 
-Local servers exchange messages through standard input and output, called stdio. Remote servers use HTTP.
+## Add a server
 
-## Add A Local Server
-
-To start an MCP server as a subprocess over stdio, use `type: "local"`:
-
-```json
-{
-  "mcp": {
-    "project-tools": {
-      "type": "local",
-      "command": ["/absolute/path/to/mcp-server", "--project", "/absolute/path/to/project"],
-      "cwd": "/absolute/path/to/project",
-      "environment": {
-        "EXAMPLE_TOKEN": "..."
-      }
-    }
-  }
-}
-```
-
-`command` runs directly without shell expansion. Put the executable in one array item.
-Put each argument in a separate array item. `cwd` supports `~` and `~/...` paths.
-
-## Chrome DevTools example
-
-Install Node.js and make `npx` available to the Wingman process before using this configuration:
-
-```json
-{
-  "mcp": {
-    "chrome-devtools": {
-      "type": "local",
-      "command": ["npx", "-y", "chrome-devtools-mcp@latest"]
-    }
-  }
-}
-```
-
-## Add A Remote Server
-
-Use `type: "remote"` for a remote MCP URL. Put required credentials in `headers`.
-Wingman does not support MCP OAuth login. The MCP authorization and logout endpoints return `501 Not Implemented`.
-
-```json
-{
-  "mcp": {
-    "company-tools": {
-      "type": "remote",
-      "url": "https://mcp.example.com/mcp",
-      "headers": {
-        "Authorization": "Bearer ..."
-      },
-      "discovery_timeout": 30000,
-      "execution_timeout": 120000
-    }
-  }
-}
-```
-
-## Use MCP Tools In An Agent
-
-After changing `wingman.json`, restart Wingman. Connected tools appear on the Console Tools page and at `GET /tools`.
-
-Wingman prefixes each MCP tool with its server name. For example, the remote
-`search` tool from `company-tools` becomes `company_tools_search`.
-
-Add that name to an agent's `tools` list:
-
-```json
-{
-  "name": "Company Researcher",
-  "instructions": "Use the company search tool when it helps answer the request.",
-  "model_ref": "anthropic/claude-sonnet-5-6",
-  "tools": ["company_tools_search"]
-}
-```
-
-Agents can use only connected tools. Agent creation and updates reject unknown or disconnected tool names.
-Duplicate names after normalization prevent the tool catalog from loading.
-To list servers and tools on the local managed service:
+For a local server, put its executable and arguments after `--`:
 
 ```bash
-wingman api listMCPServers | jq
-wingman api listTools | jq '.tools[] | select(.source == "mcp")'
+wingman mcp add project-tools -- /absolute/path/to/mcp-server
 ```
 
-`/mcp` lists each configured server and its connection status. `/tools` lists the MCP tools available to agents.
+For a remote server, supply its HTTP endpoint:
 
-`discovery_timeout` limits connection and tool discovery. `execution_timeout` limits each MCP tool call.
-Both values are in milliseconds. If omitted, both default to `30000`.
-
-## Enable And Disable Servers
-
-MCP servers are enabled by default. To keep a server configured without connecting it at startup, set `enabled` to `false`:
-
-```json
-{
-  "mcp": {
-    "company-tools": {
-      "type": "remote",
-      "url": "https://mcp.example.com/mcp",
-      "enabled": false
-    }
-  }
-}
+```bash
+wingman mcp add company-tools --url https://mcp.example.com/mcp
 ```
 
-Use the Console to connect or disconnect enabled configured servers without changing the file.
+These commands update `wingman.json`. For headers, timeouts, or environment variables, edit the [MCP settings](/reference/config-schema#mcp) directly. Protect the file if you add credentials. Wingman doesn’t support MCP OAuth.
+
+## Use a tool
+
+[Apply the configuration](/configure/config#apply-changes), then check the connection:
+
+```bash
+wingman mcp list
+wingman mcp inspect company-tools
+```
+
+Add the connected tool’s full name to your [agent](/concepts/agents). For example, `search` on `company-tools` becomes `company_tools_search`.
+
+Use `wingman mcp disconnect company-tools` to disconnect temporarily. Set `enabled` to `false` in the configuration to keep it disconnected at startup.

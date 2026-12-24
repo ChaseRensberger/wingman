@@ -1,18 +1,15 @@
 ---
-title: "Embed the Daemon"
+title: "Embedding Wingman"
 description: "Run a Wingman HTTP server inside a Go application."
 ---
 
-# Embed the Daemon
+# Embedding Wingman
 
-The `app` package runs a Wingman HTTP server inside your Go application.
-It owns storage, plugins, MCP connections, and server shutdown.
-Use `agent`, `models`, and `store` directly if you do not need HTTP.
+Use the `app` package to run Wingman inside a Go application. It manages storage, plugins, MCP connections, and shutdown.
 
 ## Start a server
 
-Set `WINGMAN_PASSWORD` before running this example. Unlike the CLI, `app.New` does not generate credentials or load `wingman.json`.
-An empty `Config.Password` disables HTTP authentication.
+Set `WINGMAN_PASSWORD` before running this example. `app.New` reads settings from `app.Config`. It ignores `wingman.json` and leaves authentication disabled if `Password` is empty.
 
 ```go
 package main

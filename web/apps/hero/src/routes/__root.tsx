@@ -10,7 +10,7 @@ const RootLayout = () => (
 
 function NotFound() {
   return (
-    <main className="min-h-screen flex items-center justify-center p-8 font-mono">
+    <main className="min-h-screen flex items-center justify-center p-8">
       <div className="max-w-xl w-full border">
         <div className="flex flex-col items-center gap-4 p-8 sm:p-12">
           <Link to="/">

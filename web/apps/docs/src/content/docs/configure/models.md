@@ -5,117 +5,32 @@ description: "Select a model, choose a variant, or add a custom model."
 
 # Models
 
-A model reference names a provider and model. Use this format:
+Use `provider/model` to select a model. List the models for a provider, then inspect one to see its capabilities:
 
-```text
-provider/model
+```bash
+wingman models anthropic
+wingman models inspect anthropic/claude-sonnet-5-6
 ```
 
-Examples:
+## Choose a model
 
-```text
-anthropic/claude-sonnet-5-6
-openai/gpt-6.1-terra
-google/gemini-4-hydrogen
-openrouter/moonshotai/kimi-k3.1-pro
-deepseek/deepseek-v4-pro
-opencode/claude-sonnet-5-6
-opencode-go/kimi-k3.1-pro
+In the Console, open the model menu in the composer. On the command line, pass `--model`:
+
+```bash
+wingman run --model anthropic/claude-sonnet-5-6 "Explain how tides form."
 ```
 
-## Model Variants
+An [agent](/concepts/agents) can have a default `model_ref`. A message can override that default without changing the agent. If neither specifies a model, the run fails before Wingman contacts the provider.
 
-A variant is a named model configuration. Add `#variant` to select one:
+## Model variants
 
-```text
-openai/gpt-6.1-terra#high
-```
+A variant selects a named configuration. For example, `openai/gpt-6.1-terra#high` selects high reasoning effort. Available variants depend on the model.
 
-The catalog lists the valid variants for each route. Wingman returns an error
-before the provider call when a selected variant is not available.
+In the Console, select a variant after choosing a model. Select **Provider default** to clear it.
 
-All built-in OpenAI routes support `low`, `medium`, `high`, `xhigh`, and `max`.
-Terra and Luna also support `none`. These variants set reasoning effort, not a
-fixed token count or latency.
+## Custom models
 
-In the Go model library, request provider options and final HTTP values can override a variant.
-The full model reference, including the variant, remains in the model-call record.
-
-### Select a Variant in the Console
-
-1. In the Session composer, open the model menu.
-2. Select a model, then select its variant when it has variants.
-3. Select Provider default to use the model without a named variant.
-
-The Agent editor has separate model and Variant menus.
-
-The Session composer remembers the last variant for each model. It ignores a
-saved variant when the current catalog does not list that variant.
-
-## Agent Default Model
-
-Agents can have a default `model_ref`:
-
-```json
-{
-  "name": "Assistant",
-  "instructions": "Be concise and helpful.",
-  "tools": ["read", "glob", "grep"],
-  "model_ref": "anthropic/claude-sonnet-5-6"
-}
-```
-
-The model belongs to the agent definition, not the session. A session can use a
-different agent or model on each turn.
-
-The server stores agent `options`, but it does not apply `max_tokens` or `temperature` from that object.
-For direct Go model calls, use the fields on `models.Request`.
-
-## Per-Message Model Override
-
-Message requests can override the agent model for one turn:
-
-```json
-{
-  "agent_id": "agt_...",
-  "model_ref": "openai/gpt-6.1-terra",
-  "message": "Use this model for this turn."
-}
-```
-
-Wingman returns an error before the first provider call if neither the message nor the agent provides a model.
-
-## Provider Routes and Model Refs
-
-Change a provider's destination in `wingman.json` to use a gateway while keeping the same model references.
-See [Providers](/configure/providers#route-a-provider-through-a-gateway) for configuration and authentication.
-
-## Custom Model Routes
-
-For shared custom models, [define a provider](/configure/providers#add-a-custom-provider) in `wingman.json`.
-For a model outside the catalog on one agent or request, use `model_route`.
-Replace the example model ID, URL, limits, and capabilities with values from your provider:
-
-```json
-{
-  "name": "custom-openai",
-  "model_ref": "openai/my-custom-model",
-  "model_route": {
-    "api": "openai_responses",
-    "base_url": "https://api.openai.com/v1",
-    "env": ["OPENAI_API_KEY"],
-    "context_window": 1047576,
-    "max_output": 32768,
-    "capabilities": {
-      "tools": true,
-      "images": true,
-      "structured_output": true
-    }
-  }
-}
-```
-
-Catalog entries and configuration-defined models take precedence over `model_route`.
+[Add a provider](/configure/providers#add-a-custom-provider) to make a model available across agents. To route an existing model through a different endpoint, [configure a gateway](/configure/providers#route-a-provider-through-a-gateway).
 
 ## Supported Protocols
 
@@ -128,10 +43,3 @@ openai_compatible_chat
 anthropic_messages
 gemini_generate
 ```
-
-## Catalog
-
-Wingman's embedded catalog provides provider defaults, model metadata, and
-capability flags.
-
-Read [WingModels](/extend/wingmodels) to call models directly from Go.

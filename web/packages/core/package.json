@@ -10,6 +10,7 @@
     "#themes/*": "./src/themes/*.ts"
   },
   "exports": {
+    "./fonts.css": "./src/fonts.css",
     "./globals.css": "./src/globals.css",
     "./assets/*": "./src/assets/*",
     "./components/*": "./src/components/*.tsx",
@@ -23,7 +24,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
-    "@fontsource-variable/fira-code": "^5.2.7",
+    "@fontsource-variable/figtree": "^5.3.1",
     "@phosphor-icons/react": "^2.1.10",
     "@tailwindcss/vite": "^4.2.4",
     "class-variance-authority": "^0.7.1",

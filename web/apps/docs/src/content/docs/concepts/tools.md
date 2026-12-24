@@ -5,8 +5,7 @@ description: "Select tools and understand their execution rules."
 
 # Tools
 
-A tool is a function that a model can call. An agent's `tools` list selects which tools it can use.
-[Permission rules](/configure/permissions) decide whether each call runs, waits for approval, or is denied.
+An agent’s tool list determines what the model can call. [Permissions](/configure/permissions) determine which calls need approval. Run `wingman debug tools` to see the tools available in this project.
 
 ## Built-in tools
 
@@ -25,47 +24,13 @@ A tool is a function that a model can call. An agent's `tools` list selects whic
 | `question`    | Request information or a decision.           | No                        |
 
 Use `GET /tools` for current schemas and input fields. It also lists global plugin and connected MCP tools.
-Agent creation and tool-list updates reject unknown or duplicate names.
-Wingman adds `skill` automatically. Do not add it to an agent's tool list.
+Wingman loads the `skill` tool automatically. Add `question` only for saved sessions where the client can [answer questions](/concepts/sessions#questions).
 
-Add `question` to an agent's tool list when its client can answer questions.
-The Console supports choices, multiple selections, custom text, and dismissal.
-The tool uses saved sessions. Wingman omits it from one-shot `/run` requests.
-See [Questions](/concepts/sessions#questions) for the request and reply behavior.
+## Files and commands
 
-Set a session's `working_directory` for file and shell tools. This directory sets the default location, not an isolation boundary.
-File tools request approval for outside access unless a permission rule allows or denies it.
-Tools run with Wingman's operating-system permissions. Enable `bash` only for trusted work because it can run arbitrary commands.
+File tools and `bash` use the session’s working directory. They run with the server’s permissions. Enable `bash` only for trusted work. Its default timeout is two minutes.
 
-`bash` runs `bash -c`. Its default timeout is two minutes.
-The optional `timeout` is a Go duration such as `30s` or `5m`. Invalid duration strings use the default.
-It streams combined standard output and standard error. Wingman imposes no separate maximum timeout.
-
-`webfetch` sends `GET` requests and accepts only `200 OK` responses up to 5 MiB.
-Its default timeout is 30 seconds, with a maximum of 120 seconds. Output defaults to Markdown. HTML conversion is basic.
-
-## Code search and file changes
-
-The `grep` and `glob` tools use ripgrep, a file-search program. Wingman first looks for `rg` on its process's `PATH`.
-If `rg` is missing, the first search downloads ripgrep 15.1.0 from GitHub and checks its SHA-256 checksum.
-Wingman saves the program in the operating system's user cache directory and reuses it for later searches.
-Automatic downloads support Linux, macOS, and Windows on amd64 and arm64. The Linux arm64 download requires glibc.
-If a download fails or the platform is unsupported, install ripgrep and add `rg` to the Wingman process's `PATH`.
-For offline use, install ripgrep before the first search. The Wingman container includes it.
-
-Both tools use ripgrep's ignore-file rules. Explicit inclusion patterns can override those rules.
-Hidden files are excluded unless `hidden` is `true`. Both tools exclude the `.git` directory.
-Searches stop after 30 seconds. The default `limit` is 100 results, and a result-limit notice tells the model to narrow its search.
-
-`grep` accepts ripgrep regular expressions and skips binary files. Use `literal: true` for exact text or `caseSensitive: false` for case-insensitive matches.
-Its `include` field accepts patterns such as `src/**/*.{ts,tsx}`. The `glob` tool accepts the same pattern syntax in `pattern`.
-
-New Build agents include `apply_patch`, `edit`, and `write`. Existing agents keep their configured tool lists.
-Wingman serializes its file changes to the same resolved paths. External programs can still change those files at the same time.
-Text changes preserve an existing UTF-8 byte-order mark and a consistent CRLF line-ending style.
-
-`apply_patch` validates all file sections before it changes any files. Context within each patch section must match consecutive lines.
-A move cannot overwrite an existing destination. A write failure can still leave partial changes, which the tool reports.
+`glob` and `grep` respect ignore files and skip hidden files by default. If ripgrep is missing, Wingman downloads and verifies it on the first search. Install ripgrep in advance for offline use.
 
 ## Web search configuration
 
@@ -76,16 +41,7 @@ Set these variables in the server process environment, not the browser:
 | Exa, the default | `WINGMAN_WEBSEARCH_PROVIDER=exa`, optional `EXA_API_KEY`           |
 | Parallel         | `WINGMAN_WEBSEARCH_PROVIDER=parallel`, optional `PARALLEL_API_KEY` |
 
-For example, start a foreground server with Exa:
-
-```bash
-export WINGMAN_WEBSEARCH_PROVIDER=exa
-export EXA_API_KEY=your_exa_key
-wingman serve
-```
-
-The managed service does not automatically import these search variables from your shell.
-`query` is required. Exa also accepts `numResults`, `livecrawl`, `type`, and `contextMaxCharacters`. Parallel uses only the query.
+The background service doesn’t import these search settings from your shell.
 
 ## Durable execution lifecycle
 
@@ -115,24 +71,4 @@ See [Sessions](/concepts/sessions#run-status-and-recovery) for recovery limits.
 
 ## Custom tools
 
-Go tools implement `tool.Tool`. Use [Go plugins](/extend/plugin-quickstart) to install them in an embedded session.
-Use [RPC plugins](/extend/rpc-plugin-protocol) to add tools to the standard server.
-
-`Execute(ctx, invocation)` receives input, working directory, execution IDs, and a progress callback.
-Its `tool.Result` separates output by purpose:
-
-| Field                 | Recipient                         |
-| --------------------- | --------------------------------- |
-| `Text`, `OutputParts` | The model                         |
-| `Structured`          | Clients that need structured data |
-| `Metadata`            | Clients that need display details |
-
-If the definition declares `output_schema`, `Structured` must match it. Invalid output fails with `result_validation`.
-Call `invocation.Progress.Report(outputDelta, metadata)` for live progress. Progress is not replayed.
-Return partial output in the result if execution fails and you need to retain it.
-
-Set `Definition.DirectoryScoped` to require a working directory.
-Set `Definition.Sequential` to run the whole tool batch in order. The optional marker interfaces provide equivalent controls.
-Set `Definition.ReplaySafe` only when repeating the same input is safe. Tool hooks must also tolerate repetition during recovery.
-
-Tool errors return to the model. A tool error alone does not fail the turn.
+Connect an [MCP server](/configure/mcp) or [install a plugin](/concepts/plugins), then add its tool names to the agent.

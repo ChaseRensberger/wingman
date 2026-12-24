@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "@fontsource-variable/fira-code";
+@import "./fonts.css";
 @import "./themes.css";
 
 @plugin "tailwindcss-animate";
@@ -159,7 +159,8 @@
 }
 
 @theme inline {
-  --font-mono: "Fira Code Variable", ui-monospace, monospace;
+  --font-sans: var(--wingman-sans);
+  --font-mono: var(--wingman-mono);
 
   --radius-sm: var(--radius);
   --radius-md: var(--radius);
@@ -194,7 +195,7 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground font-mono;
+    @apply bg-background text-foreground font-sans;
   }
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),

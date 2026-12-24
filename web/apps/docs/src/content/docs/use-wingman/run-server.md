@@ -1,59 +1,38 @@
 ---
-title: "Run the Server"
+title: "Self-hosting"
 description: "Start Wingman as a foreground process or per-user managed service."
 ---
 
-# Run the Server
+# Self-hosting
 
-Wingman runs as an HTTP server. By default, it listens on `127.0.0.1:2424`, which accepts connections from your computer only.
-It stores persistent data in `~/.local/share/wingman/wingman.db`.
+Wingman listens on `127.0.0.1:2424` by default. Choose a background service for everyday use or a foreground server to manage the process yourself. For containers, see [Docker](/use-wingman/docker).
 
-## Foreground Server
+## Background service
 
-To run Wingman in your terminal:
+On macOS or Linux with systemd, run as your normal user:
+
+```bash
+wingman service start
+wingman service status
+```
+
+The service starts in the background and saves [credentials](/concepts/authentication) for local clients. Use `wingman service restart` to restart it with the saved flags. `wingman service stop` stops and removes the service.
+
+## Foreground server
 
 ```bash
 wingman serve
 ```
 
-Read the health endpoint:
+From another terminal, run `curl http://127.0.0.1:2424/health`. A healthy server returns `{"status":"ok"}`.
 
-```bash
-curl -sS http://localhost:2424/health
-```
+Use `--host` and `--port` to change the listening address. Before allowing remote access, configure TLS or an SSH tunnel. Every caller with the server credentials has the same access.
 
-Expected response:
+## Storage
 
-```json
-{ "status": "ok" }
-```
+Wingman stores sessions and credentials in `~/.local/share/wingman/wingman.db`. Use `--db` to change the path. See [Storage](/concepts/storage) for backups and upgrades.
 
-## Managed Service
-
-To start Wingman in the background:
-
-```bash
-wingman service start
-```
-
-The managed service runs in the background for the current user without `sudo`.
-It requires systemd on Linux or launchd on macOS.
-
-The command returns when Wingman is ready.
-Credentials are in the private file `~/.config/wingman/service.env`.
-`XDG_CONFIG_HOME` changes the configuration root.
-
-Read the service status:
-
-```bash
-wingman service status
-```
-
-To stop and remove the service:
-
-```bash
-wingman service stop
-```
+Use `wingman serve --ephemeral` to disable storage. Send an inline agent to [POST /run](/reference/referenceapi#one-shot-runs) and supply provider keys through the [server environment](/configure/providers#environment-variables).
 
 ## Update Wingman
 
@@ -78,43 +57,3 @@ To install a specific release, replace `VERSION` with its version number:
 ```bash
 wingman update --version VERSION
 ```
-
-## Address and Port
-
-To change the address and port, use `--host` and `--port`:
-
-```bash
-wingman serve --host 127.0.0.1 --port 2424
-```
-
-Wingman does not enable cross-origin browser access. The Console and API use the same server address.
-
-## Authentication
-
-The managed service uses credentials from `~/.config/wingman/service.env`.
-Managed native clients find and use these credentials automatically.
-
-If `WINGMAN_PASSWORD` is set, a foreground server uses it with `WINGMAN_USERNAME`, which defaults to `wingman`.
-Otherwise, it creates or reuses credentials in `service.env`.
-
-Before using direct HTTP, load the URL and credentials from the [authentication setup](/concepts/authentication#direct-http-requests).
-For remote access, use TLS or an SSH tunnel before sending credentials.
-
-```bash
-curl -sS "$WINGMAN_URL/ready" -u "$WINGMAN_AUTH"
-```
-
-The Console asks for these credentials through the browser's HTTP Basic Auth prompt.
-
-## Ephemeral Mode
-
-To run without saving data:
-
-```bash
-wingman serve --ephemeral
-```
-
-Ephemeral means that Wingman does not save runs or conversations.
-In this mode, use `POST /run` with an agent definition in the request.
-Saved agents, sessions, clients, workspaces, and provider credentials are unavailable.
-Supply provider API keys through the server environment or use a provider route that does not require credentials.

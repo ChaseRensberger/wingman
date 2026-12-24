@@ -1,14 +1,14 @@
 ---
-title: "Configuration Schema"
+title: "Configuration schema"
 description: "Fields accepted in wingman.json."
 ---
 
-# Configuration Schema
+# Configuration schema
 
 Wingman reads `~/.config/wingman/wingman.json`, or `$XDG_CONFIG_HOME/wingman/wingman.json` when set.
 Use one JSON object without comments or trailing commas. Unknown configuration fields stop startup.
 File values override defaults. CLI flags override file values.
-See [Global Configuration](/configure/config) for applying changes.
+See [Configuration](/configure/config) for applying changes.
 
 ## Top-level fields
 
@@ -17,7 +17,7 @@ See [Global Configuration](/configure/config) for applying changes.
 | `server`            | Object                        | Address, database, and logs              |
 | `provider`          | Object                        | Provider routes and custom models        |
 | `mcp`               | Object                        | MCP servers                              |
-| `plugins`           | Object                        | Extra global plugin directories          |
+| `plugins`           | Object                        | Plugin directories and release catalog   |
 | `skills`            | Object                        | Extra global skill directories           |
 | `references`        | Object array                  | Named directories for additional context |
 | `permissions`       | String, object, or rule array | Server-wide tool rules                   |
@@ -98,7 +98,7 @@ See [Permissions](/configure/permissions) for syntax, matching, and precedence.
 ## `provider`
 
 Map each provider ID to a definition. It can change a catalog route or add a provider.
-Save credentials through the provider API, not these fields.
+Save provider keys with `wingman auth login`.
 See [Providers](/configure/providers) for examples.
 
 | Field        | Type         | Purpose                                                                 |

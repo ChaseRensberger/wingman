@@ -1,14 +1,11 @@
 ---
-title: "Go Client API"
+title: "Go client API"
 description: "Connection, request, and stream methods in the Go client."
 ---
 
-# Go Client API
+# Go client API
 
-Import `github.com/chaserensberger/wingman/client` for the HTTP SDK.
-Use the [Go SDK guide](/build-clients/go-sdk) for examples.
-The complete type and method reference is on [pkg.go.dev](https://pkg.go.dev/github.com/chaserensberger/wingman/client).
-Match the SDK version to the server release.
+`github.com/chaserensberger/wingman/client` provides typed methods for the Wingman HTTP API. See the [Go SDK guide](/build-clients/go-sdk) for setup and [pkg.go.dev](https://pkg.go.dev/github.com/chaserensberger/wingman/client) for all signatures.
 
 ## Connection
 
@@ -63,7 +60,7 @@ Both stream types provide `Next`, `Event`, `Frame`, `Err`, and `Close`.
 `Err` reports read or decode failures. A run's `error` event remains event data, so handle it separately.
 
 Close streams when you stop reading. Session streams do not reconnect automatically.
-See [Streaming Events](/build-clients/streaming-events) for replay and cursor rules.
+See [Streaming](/build-clients/streaming-events) for replay and cursor rules.
 
 ## Errors
 

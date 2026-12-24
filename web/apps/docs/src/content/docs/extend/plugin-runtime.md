@@ -5,8 +5,7 @@ description: "Runtime transforms, prompt and HTTP hooks, sign-in, and event subs
 
 # Executable plugin runtime
 
-The `plugin` Go SDK supports the following contracts through `plugin.Extension`.
-Each callback runs with the invoking client's identity and the captured executable generation.
+Register callbacks on `plugin.Extension` in the [Go plugin SDK](/extend/go-executable-plugins). Each call uses the invoking client’s identity and the plugin version active when the work began.
 
 ## Runtime transforms
 
@@ -31,14 +30,9 @@ Admitted runs save their transformed agent and skill definitions. Queued and res
 Changed MCP configurations get connections owned by the session or discovery request. Releasing that owner closes those connections.
 MCP connect and disconnect operations manage the base configuration, not these captured connections.
 
-Wingman replays transforms on fresh snapshots rather than caching callback results.
-Callbacks must be repeatable and must not retain or concurrently mutate their drafts.
-A callback can read another domain through `Host.Request`. Recursive evaluation of the same domain fails.
-Invalid output rejects the snapshot without changing the stored definitions.
+Wingman can rerun transforms on fresh data. Keep callbacks repeatable and never retain or mutate a draft after returning. Invalid output rejects the changes and leaves stored definitions intact.
 
-Agent, provider, model, catalog, tool, and MCP discovery accept `working_directory` to select a project's runtime definitions.
-Project executable code runs only after the project is trusted.
-Skill and reference transforms apply when a session is constructed.
+Project code runs only in [trusted directories](/concepts/plugins#load-a-local-plugin).
 
 ## Prompt preparation
 

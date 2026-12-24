@@ -1,12 +1,11 @@
 ---
-title: "Go executable plugins"
+title: "Writing plugins"
 description: "Write and distribute native Go plugins without rebuilding Wingman."
 ---
 
-# Go executable plugins
+# Writing plugins
 
-A native plugin is a separate Go program that uses `github.com/chaserensberger/wingman/plugin`.
-Wingman starts the executable and calls its registered handlers. Write diagnostics to standard error. Standard output belongs to the SDK.
+Build a standalone Go program with `github.com/chaserensberger/wingman/plugin`. Wingman starts the program and communicates over standard input and output. Send diagnostics to standard error.
 
 ## Register handlers
 
@@ -47,49 +46,15 @@ func main() {
 Use a publisher-qualified ID and an exact semantic version with a `v` prefix.
 The package ID, executable ID, and catalog release version must agree.
 
-`Extension` can register tools, session actions, model providers, custom RPC methods, and lifecycle observers.
-Its hooks support initial history, system instructions, context, history, tool definitions, model parameters, tool interception, completion validation, and run completion.
-Hooks compose in plugin-ID order after bundled session plugins. Hook calls have a 30-second deadline and receive cancellation.
-
-Use [Executable plugin runtime](/extend/plugin-runtime) for reversible transforms, prompt preparation, native HTTP hooks, sign-in methods, and public event subscriptions.
-
-Use `plugin.NewMethod` to register typed Go inputs and outputs with JSON Schema declarations.
-Other plugins call the operation through `host.CallPlugin`. API clients call `POST /rpc-plugins/call`, or use:
-
-```sh
-wingman plugin call acme/context operation --data '{}'
-```
-
-`GET /actions` lists global session actions. Supply the `working_directory` query parameter to include a trusted project's actions.
-
 ## Use host services
 
-`host.Sessions()` exposes typed session creation, prompts, inspection, and cancellation. `host.Request` calls the supported JSON APIs for agents, sessions, Workspaces, model discovery, and plugin operations.
-Wingman supplies the invoking client's identity. Plugins do not receive the server's HTTP credentials.
-Session prompts return an admitted run ID. Inspect that run to obtain its eventual result.
+Use `host.Sessions()` to create sessions, send prompts, or check a run. The host supplies the calling client’s identity without handing your plugin the server password.
 
-`StorageGet`, `StorageSet`, and `StorageRemove` store JSON values under the plugin, client, and directory.
-Directory scopes use canonical paths, so a project and its symlink aliases share storage.
-`CredentialGet`, `CredentialSet`, and `CredentialRemove` store plugin-owned credentials under the plugin and client, shared across directories.
-An authentication operation can save its credential and return a sign-in URL or a status without returning the credential to the caller.
-Model provider handlers receive the configured provider credential. If none is configured, the SDK looks for the plugin-owned credential.
-`protocol.ProviderCall.Options` supplies provider routing options to preparation and generation. Provider handlers apply `BaseURL`, `Query`, and authentication-header settings to their requests.
-Setting the provider's `options.auth` to `false` disables both credential sources.
-Slow stream consumers fail their request if its delivery buffer fills. Other calls to the plugin remain available.
-Wingman delivers accepted stream parts before a terminal provider error, unless the caller cancels the request.
-Return a `models.ProviderError` to preserve failure classification, retry timing, and provider request IDs.
-Emit the first stream part only after the upstream stream opens. Failures before that part can use the normal startup retry policy. Failures after that part do not retry.
+Store project data with `StorageSet` and secrets with `CredentialSet`. Project data belongs to one directory. Credentials are shared across directories for the same plugin and client.
 
-These callbacks require an active invocation. For background work, call `host.Background(ctx)` from a handler and use the returned context.
-Cancelling a host call cancels that operation, not its parent invocation or sibling calls.
-The SDK cancels that context when the extension shuts down. Return an idempotent `Close` handler that releases resources and waits for owned workers.
-`Close` receives a separate five-second cleanup context. Wingman waits for the shutdown response and reports cleanup errors.
-Background grants retain client identity, not a completed run's model client, event sink, or captured plugin generation.
-Directory-scoped processes can unload when their execution scope becomes idle. Use a directoryless custom operation for a service that must remain active while the daemon runs.
+Handlers can run concurrently. Protect shared state and pass the supplied context to network calls. Wingman also runs `Setup` during validation, so keep irreversible work out of it.
 
-Handlers can run concurrently. Protect shared state and use the supplied context for network calls and subprocesses.
-`Setup` can run during validation and replacement. Do not perform irreversible work there.
-Observers are bounded and can drop events when slow. Do not use them as a reliable event archive.
+See [plugin capabilities](/extend/plugin-capabilities) for hooks and [the executable plugin runtime](/extend/plugin-runtime) for sign-in, events, and transforms.
 
 ## Test a local executable
 
@@ -102,13 +67,11 @@ Build your program, then create a `wingman-plugin.json` in a local plugin direct
 }
 ```
 
-Validate the directory before installation:
+Validation runs the executable. Only validate code you trust:
 
 ```sh
 wingman plugin validate /absolute/path/to/plugin-directory
 ```
-
-Validation executes the program. Use only code that you trust.
 
 ## Publish a release
 

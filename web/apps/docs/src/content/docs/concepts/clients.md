@@ -1,31 +1,24 @@
 ---
 title: "Clients"
+description: "Group sessions and workspaces by application."
 ---
 
 # Clients
 
-One Wingman server supports multiple applications. A client identity is a saved ID and display name for an application.
-Each identity groups its sessions and workspaces.
+A client ID groups an application’s sessions and workspaces. Requests without `X-Wingman-Client` use the default client, `cli_wingclient`.
 
-A session belongs to one client. Any caller with daemon access can select a registered client with `X-Wingman-Client`.
+Client IDs do not restrict access. Anyone with the [server credentials](/concepts/authentication) can select any registered client.
 
-Client identities do not restrict access to providers, tools, logs, plugins, or files.
-
-Without `X-Wingman-Client`, requests use the default client, `WingClient` (`cli_wingclient`).
-
-Client IDs must start with `cli_`. Keep the ID stable when the application restarts.
-Display names must be unique, ignoring case. Registering a client does not create credentials.
-
-Register a client before you select it. These commands use the local background service:
+## Register an application
 
 ```bash
-wingman api createClient -d '{"id":"cli_example","name":"Example app"}'
+wingman clients create --id cli_example --name "Example app"
 ```
+
+Choose a stable ID starting with `cli_` and a unique display name. Include the same ID on every request from the application:
 
 ```bash
-wingman api createSession \
-  -H "X-Wingman-Client: cli_example" \
-  -d '{"title":"From my app"}'
+wingman api get /sessions -H 'X-Wingman-Client: cli_example'
 ```
 
-`GET /workspaces` lists workspaces for the selected client. It does not create them automatically.
+In Go, use `WithClientID`. In TypeScript, pass the ID as `clientName`.

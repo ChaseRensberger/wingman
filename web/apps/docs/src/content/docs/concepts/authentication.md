@@ -5,24 +5,19 @@ description: "Authenticate to the Wingman server."
 
 # Authentication
 
-The Wingman CLI server requires HTTP Basic Auth for all routes except `/health`.
-Basic Auth sends a username and password with each request.
+Wingman requires HTTP Basic authentication for every route except `/health`. All callers with the credentials have the same access. Use TLS or an SSH tunnel before connecting remotely.
 
-## Managed Service Credentials
+[Provider credentials](/configure/providers) are separate. They let the server call a model provider.
 
-The background service saves its URL in `~/.local/state/wingman/registration.json`.
-It saves credentials in the private file `~/.config/wingman/service.env`.
-`XDG_STATE_HOME` and `XDG_CONFIG_HOME` change these roots. Local clients with service discovery read these files automatically.
+## Managed service credentials
 
-Run `wingman pair` to display the managed server URL, username, password, and a
-QR code for another client.
+`wingman api` reads the local service address and credentials automatically. For the Console, enter the username and password from `~/.config/wingman/service.env` when the browser prompts you.
 
-`wingman api` connects to the local managed service and adds credentials automatically.
+`wingman pair` displays the address, credentials, and a QR code. Treat the entire output as a password.
 
-## Direct HTTP Requests
+## Direct HTTP requests
 
-For a shell session that sends requests to the local managed daemon, load the
-credentials and registered URL once. These commands require `jq`:
+To use `curl` with the local service, load its settings in Bash. These commands require `jq`:
 
 ```bash
 source "${XDG_CONFIG_HOME:-$HOME/.config}/wingman/service.env"
@@ -37,25 +32,12 @@ curl -u "$WINGMAN_AUTH" "$WINGMAN_URL/ready"
 ```
 
 `WINGMAN_AUTH` is a shell variable for `curl`. Do not store it in a file.
-For more raw HTTP examples, read [HTTP API Basics](/build-clients/http-api-basics).
+Use the same shell for the [HTTP API examples](/build-clients/http-api-basics).
 
-## Foreground Server Authentication
+## Foreground server
 
 If `WINGMAN_PASSWORD` is non-empty, a foreground server uses it. `WINGMAN_USERNAME` then defaults to `wingman`.
 Otherwise, the server creates or reuses credentials in `service.env`.
 
 For an explicit server, set `WINGMAN_URL` to its URL. Set `WINGMAN_AUTH` from
 that server's credentials.
-
-For remote access, use an encrypted connection such as TLS, Tailscale, or an SSH tunnel.
-Basic Auth does not encrypt network traffic. All callers with the server credentials have the same access.
-
-## Console Authentication
-
-Enter the server's credentials in the browser HTTP Basic Auth prompt. The Console has no separate login form.
-
-## Client Identity
-
-Any authenticated caller can register a client or select one with `X-Wingman-Client`.
-
-Client identities group sessions and workspaces. They do not restrict access to providers, tools, logs, plugins, or files.

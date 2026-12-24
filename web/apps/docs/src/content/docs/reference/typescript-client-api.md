@@ -1,13 +1,11 @@
 ---
-title: "TypeScript Client API"
+title: "TypeScript client API"
 description: "Connection, request, and stream methods in the TypeScript client."
 ---
 
-# TypeScript Client API
+# TypeScript client API
 
-Import `createWingmanClient` from `@wingman-actor/client`.
-Use the [TypeScript SDK guide](/build-clients/typescript-sdk) for examples.
-Match the package version to the server release.
+`@wingman-actor/client` exports `createWingmanClient`, request helpers, and stream readers. See the [TypeScript SDK guide](/build-clients/typescript-sdk) for setup.
 
 ## Connection
 
@@ -18,7 +16,7 @@ Match the package version to the server release.
 | `baseUrl`          | Required HTTP or HTTPS origin. Do not include a path, query, fragment, or credentials. |
 | `username`         | Basic Auth username. Defaults to `wingman` when a password is supplied.                |
 | `password`         | Basic Auth password.                                                                   |
-| `clientName`       | Client ID for `X-Wingman-Client`, despite the field name.                              |
+| `clientName`       | Client ID for `X-Wingman-Client`.                                                      |
 | `headers`          | Extra headers for requests.                                                            |
 | `fetch`            | A replacement for the global `fetch` function.                                         |
 | `maxSSEEventBytes` | Maximum size of one event frame. Defaults to 1 MiB.                                    |
@@ -75,7 +73,7 @@ Its optional fields are `after`, `limit`, `lastEventID`, and `signal`.
 
 Both stream methods return an async iterable of `{ known, event }` values.
 Unknown types have `known: false`. Handle a run's `error` event separately from HTTP or stream errors.
-See [Streaming Events](/build-clients/streaming-events) for replay and cursor rules.
+See [Streaming](/build-clients/streaming-events) for replay and cursor rules.
 
 ## Errors and types
 

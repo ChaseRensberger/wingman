@@ -1,14 +1,13 @@
 ---
-title: "RPC Plugin Protocol"
+title: "Plugin protocol"
 description: "Build an external tool plugin using JSON-RPC."
 ---
 
-# RPC Plugin Protocol
+# Plugin protocol
 
-RPC plugins are external programs that exchange JSON-RPC 2.0 messages with Wingman.
-Send one JSON object per line through standard input and output. The formatted examples below show message fields, not line breaks to transmit.
-Protocol version `2` supports tools, hooks, actions, model providers, custom parts, custom operations, runtime transforms, and sign-in methods.
-Use the [Go SDK](/extend/go-executable-plugins) instead of implementing these messages yourself. See [Plugins](/concepts/plugins) for installation and access rules.
+Executable plugins exchange JSON-RPC 2.0 messages with Wingman over standard input and output. Protocol version `2` requires one JSON object per line. The examples use multiple lines for readability.
+
+The [Go plugin SDK](/extend/go-executable-plugins) handles this protocol for you. See [Plugins](/concepts/plugins) for installation and trust settings.
 
 ## Manifest and initialization
 

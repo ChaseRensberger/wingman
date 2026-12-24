@@ -1,16 +1,14 @@
 ---
-title: "API"
+title: "API reference"
 description: "HTTP operations, request rules, and response formats."
 ---
 
-# API
+# API reference
 
 The default server URL is `http://127.0.0.1:2424`. API paths start at the server root, outside `/console/`.
 All routes except `/health` require [HTTP Basic Auth](/concepts/authentication).
 
-Use `GET /openapi.json` for the complete endpoint and field reference.
-It describes requests, responses, errors, and events in OpenAPI 3.1 format.
-For connection examples, read [HTTP API Basics](/build-clients/http-api-basics).
+`GET /openapi.json` returns the OpenAPI 3.1 schema for requests, responses, errors, and events. See the [HTTP guide](/build-clients/http-api-basics) for a complete example.
 
 ## Request rules
 
@@ -51,7 +49,7 @@ If omitted, Wingman uses `cli_wingclient`. Client identities do not provide sepa
 `GET /ready` reports readiness, instance ID, and version. Readiness does not prove that provider credentials or credits are valid.
 `POST /service/restart` requires `X-Wingman-Console: 1`. It returns `409` for a foreground server.
 MCP OAuth authorization and logout endpoints return `501 Not Implemented`.
-See [Questions](/concepts/sessions#questions) for question reads and replies.
+See [Questions](/concepts/sessions#questions) for replies and [Clients](/concepts/clients) for registration.
 See [Recorded Input](/use-wingman/observability#inspect-recorded-input) for inspecting model-call content.
 
 ## Session responses
@@ -128,7 +126,7 @@ Retrying this operation can cancel a different run if the queue advances.
 
 To target one run, use `POST /sessions/{id}/runs/{runID}/abort`.
 A queued run returns `200`. A locally running run receives a cancellation signal and returns `202`.
-A terminal run, or a running run that this server does not own, returns `409`.
+A terminal run, or an active run owned by another server, returns `409`.
 
 ## Tools and approvals
 

@@ -17,8 +17,7 @@ Without a matching rule, file access outside the working directory requires appr
 
 ## Write rules
 
-A rule matches an action and a resource. The action names the operation. The resource identifies its target.
-Put server-wide rules in `wingman.json`:
+Put server-wide rules in `wingman.json`. Set an action to `allow`, `ask`, or `deny`, or use patterns to match specific resources. The last matching rule wins, so put exceptions last.
 
 ```json
 {
@@ -30,9 +29,7 @@ Put server-wide rules in `wingman.json`:
 }
 ```
 
-Rules apply in the order written. The last matching rule wins.
-Put general rules before exceptions. Keep that order when an application writes the JSON.
-If a call touches several resources, a denial for any resource blocks the call.
+If a call touches multiple resources, a denial for any one blocks the call.
 
 | Action                  | Resource                                                         |
 | ----------------------- | ---------------------------------------------------------------- |
@@ -51,42 +48,13 @@ These are not filesystem glob rules. For example, `docs/*.md` also matches `docs
 For one rule across all actions, use `"permissions": "ask"`.
 The API also accepts ordered arrays of `{ "action": "bash", "resource": "*", "effect": "ask" }` rules.
 
-## Working directory and outside access
+## File access
 
-The working directory sets the default location for file paths and commands.
-It does not isolate the agent from other files on the server.
-Permission rules control tool actions. They do not replace operating-system restrictions, a container, or a virtual machine.
+Wingman matches relative paths inside the working directory and absolute paths outside it. It resolves symbolic links before checking access. Outside directory requests end in `/*` and cover subdirectories.
 
-File permissions use relative paths inside the working directory and absolute paths outside it.
-Wingman follows symbolic links when it identifies the permission target, including links to files that do not yet exist.
-Outside directory targets use a trailing `/*`.
+By default, outside reads and changes need separate approvals. A broad rule such as `"read": "allow"` also allows outside reads. `grep` and `glob` check the search pattern and access to the search root.
 
-Without a matching rule, `read`, `write`, `edit`, and `apply_patch` request approval for the outside directory.
-An outside search with `grep` or `glob` also requires `read` approval, in addition to its search-pattern permission.
-Read approval does not permit file changes. Wingman uses the separate `edit` action for changes.
-
-To permit reads from a reference directory without approval, add rules to `wingman.json`:
-
-```json
-{
-  "permissions": [
-    { "action": "read", "resource": "~/projects/reference/*", "effect": "allow" },
-    { "action": "edit", "resource": "~/projects/reference/*", "effect": "ask" }
-  ]
-}
-```
-
-Use `deny` instead of `ask` to block file changes there.
-A broad rule such as `{ "action": "read", "resource": "*", "effect": "allow" }` also permits outside reads.
-An outside directory approval covers its files and subdirectories. Search permissions apply to the requested root, not each matching file.
-
-Use the `path` field to select a search directory.
-Glob patterns must be relative and cannot contain `..` path components.
-Recursive searches do not follow symbolic links. To search a linked directory, select it explicitly with `path`.
-
-`bash` permissions match the command text, not the files that a command accesses.
-An allowed command can access other files with the operating-system permissions of the Wingman process.
-Use an isolated execution environment when outside files must remain inaccessible.
+**The working directory is not a sandbox.** `bash` rules match command text. An allowed command can access any files available to the Wingman process. Use an isolated environment to enforce filesystem boundaries.
 
 ## Agent rules and precedence
 
@@ -112,20 +80,11 @@ Later matching rules win. File-based rules do not change the stored agent.
 
 ## Interactive approval
 
-When an action requires approval, the Console offers three choices:
+- **Allow once** runs the waiting call.
+- **Always allow** remembers the action and resources for this session, including after restarts. A `deny` rule still takes precedence.
+- **Reject** blocks the call and reports the denial to the model.
 
-- Allow once permits the waiting call.
-- Always allow remembers the action and listed resources for this session.
-- Reject blocks the call and returns a permission error to the model.
-
-Remembered approvals satisfy later `ask` rules, but cannot override `deny`.
-Outside directory requests show an absolute directory ending in `/*`.
-Remembering this request permits the same action in that directory and its subdirectories, but not in other sessions.
-Stored session approvals survive a browser refresh or server restart. They have no time-based expiration.
-Requests time out after five minutes. Cancellation or server shutdown interrupts a pending request before tool execution.
-
-The one-shot `/run` endpoint declines `ask` immediately.
-An embedded Go run also declines it unless you supply a `PermissionPrompter`.
+Requests expire after five minutes. One-shot runs decline `ask` immediately.
 
 ## API clients
 

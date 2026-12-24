@@ -1,16 +1,20 @@
 ---
 title: "Introduction"
-description: "Run agents, save conversations, and connect your own applications."
+description: "Wingman is an open-source, general-purpose agent harness."
 ---
 
 # Introduction
 
-Wingman is an open-source service for running AI agents. You can run it on your computer or a server.
+Wingman is an open-source, general-purpose agent harness. Run it on your machine or a server.
 
-An agent defines instructions, a model, and allowed tools. A session stores the conversation. One Wingman server can serve several applications.
+One installation includes the command line, the web Console, and an HTTP API. Your applications can share a Wingman server while keeping their sessions separate.
 
-Use the Console in your browser, call the HTTP API, or embed Wingman in a Go application.
-Agents can help with coding, research, writing, and other tasks.
+## Get started
 
-To begin, follow [Quick Start](/start-here/quickstart). To connect an application, read [HTTP API Basics](/build-clients/http-api-basics).
-Meet [Wingston](/start-here/wingston), the Wingman mascot.
+[Install Wingman and send your first message](/start-here/quickstart). Then continue the conversation in the [Console](/use-wingman/web-ui) or from the [command line](/use-wingman/command-line).
+
+## Start building
+
+Connect over [HTTP](/build-clients/http-api-basics), use the [Go](/build-clients/go-sdk) or [TypeScript](/build-clients/typescript-sdk) SDK, or [embed Wingman in Go](/extend/embed-wingman).
+
+[Meet Wingston](/start-here/wingston), the Wingman mascot.

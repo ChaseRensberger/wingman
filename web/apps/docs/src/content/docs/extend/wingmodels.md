@@ -5,13 +5,11 @@ description: "Call model providers directly from Go."
 
 # WingModels
 
-WingModels is Wingman's Go library for model calls. It uses one request and message format across providers.
-Use the [HTTP SDK](/build-clients/go-sdk) instead if your application connects to a running Wingman server.
+Use WingModels to call providers directly from Go. It works without a Wingman server. To work with saved sessions, use the [Go SDK](/build-clients/go-sdk).
 
 ## Call a model
 
-Import the provider package that your application uses. The import registers its authentication and request behavior.
-This example reads `OPENAI_API_KEY` from the application environment:
+Set `OPENAI_API_KEY` in the application environment. Importing the OpenAI package registers the provider:
 
 ```go
 package main
@@ -42,9 +40,7 @@ func main() {
 }
 ```
 
-If model references come from configuration, use a blank provider import, such as `import _ "github.com/chaserensberger/wingman/models/providers/openai"`.
-Catalog lookup alone does not register provider behavior. In particular, OAuth requests require the provider import.
-The standard Wingman server already imports its built-in providers.
+If you load model names from configuration, register each provider with a blank import, such as `import _ "github.com/chaserensberger/wingman/models/providers/openai"`.
 
 ## Request methods
 

@@ -1,12 +1,11 @@
 ---
-title: "Run in Docker"
+title: "Docker"
 description: "Run Wingman with Docker Compose."
 ---
 
-# Run in Docker
+# Docker
 
-Install Docker with the Compose plugin before you begin.
-Download the [Compose file](https://github.com/chaserensberger/wingman/blob/main/compose.yaml) to a directory for Wingman:
+With Docker and the Compose plugin installed, download Wingman’s [Compose file](https://github.com/chaserensberger/wingman/blob/main/compose.yaml):
 
 ```bash
 mkdir -p wingman-docker
@@ -14,8 +13,7 @@ cd wingman-docker
 curl -fsSL https://raw.githubusercontent.com/chaserensberger/wingman/main/compose.yaml -o compose.yaml
 ```
 
-Keep `compose.yaml` and a private `.env` file in that directory.
-Put your password in `.env`:
+Create a private `.env` file beside `compose.yaml`. Replace the placeholder with a strong password:
 
 ```dotenv
 WINGMAN_PASSWORD='replace-with-your-password'
@@ -27,8 +25,7 @@ Do not commit or share `.env`. Restrict access to the file:
 chmod 600 .env
 ```
 
-Compose passes the password from `.env` to the container. Docker administrators can inspect it.
-From the deployment directory, run:
+Docker administrators can inspect the password. Start the service:
 
 ```bash
 docker compose up -d
@@ -41,9 +38,7 @@ The Compose file binds Wingman to localhost. For remote access, use a secure tun
 
 ## Updates
 
-The Compose file uses `latest`, which points to the most recently published stable release.
-Running containers do not update automatically.
-To update Wingman, run these commands from the deployment directory:
+To update to the latest stable release, run:
 
 ```bash
 docker compose pull
@@ -54,7 +49,7 @@ To keep a specific version, replace `:latest` in the Compose image with its publ
 
 ## Configuration
 
-Keep configuration in `config/wingman.json` beside the Compose file. See [Global Configuration](/configure/config) for supported fields.
+Keep configuration in `config/wingman.json` beside the Compose file. See [Configuration](/configure/config) for supported fields.
 The container does not read your host configuration automatically.
 The image starts with `--host 0.0.0.0 --db /data/wingman.db`. These flags override `server.host` and `server.db` in the file.
 
@@ -79,7 +74,7 @@ After `.env` or Compose file changes, run:
 docker compose up -d
 ```
 
-## Project Files
+## Project files
 
 Host project directories are not available in the container unless you mount them.
 To give Wingman access to a project, add a mount under the service's `volumes` entry:

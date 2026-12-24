@@ -1,13 +1,13 @@
 ---
-title: "Streaming Events"
+title: "Streaming"
 description: "Read live updates and recover after a disconnect."
 ---
 
-# Streaming Events
+# Streaming
 
-Server-sent events (SSE) send updates over an open HTTP connection.
-Saved session streams support replay. The one-shot `/run` stream does not.
-The [Go](/build-clients/go-sdk) and [TypeScript](/build-clients/typescript-sdk) SDKs read both formats.
+Use `GET /sessions/{id}/events` to follow a saved session. The server replays missed events before sending live updates. For a single request without replay, use [POST /run](#one-shot-run-stream).
+
+Both endpoints return server-sent events (SSE). The [Go](/build-clients/go-sdk) and [TypeScript](/build-clients/typescript-sdk) clients read both streams.
 
 ## Subscribe to a session
 
@@ -83,36 +83,15 @@ Their SSE `id` is the event ID. Do not use that ID as a saved resume position.
 A failed message can contain partial content. Provider `call_id` values can repeat, so use Wingman `tool_use_id` when available.
 See [Tools](/concepts/tools#durable-execution-lifecycle) for execution states.
 
-## Keep content in order
-
-Track live content by `message_id` and `part_id`.
-Keep text, reasoning, and tool parts in the order that they first appear.
-Append later deltas to the matching part without changing its position.
-Do not collect all text after tool rows because text can arrive before or between tools.
-
-Completed-part events contain complete text, not another delta. Replace the matching live text instead of appending it.
-When `session.message.created` arrives, use its saved `content` order and remove live parts for that message only.
-Match tool parts by part ID during the transition to a saved `tool_use_id` so the same call does not appear twice.
-
 ## Reconnect safely
 
-Apply an event before saving its cursor. Save state and cursor together when your storage supports it.
-Otherwise, a crash can skip an event that your application did not apply.
+1. Apply each saved event before storing its `cursor.seq`. Save both in one transaction when possible.
+2. On disconnect, discard partial output and reload the session, run, and [pending questions](/concepts/sessions#questions).
+3. Reconnect with `after` set to the last saved sequence, even if the run has finished.
 
-On disconnect, reload the session and run, then reconnect from the last processed cursor.
-Receive missing events even if the run completed while disconnected.
-Use a limited wait between connection attempts.
+If you receive `session.events.resync_required`, repeat the recovery steps without advancing the cursor. After a database restore, a cursor beyond the saved history can fail repeatedly. Rebuild from `after=0` in that case.
 
-After a reconnect, rebuild pending questions from `GET /sessions/{id}/questions` and apply later question events by question ID.
-A run in `awaiting_input` waits for a question reply. It has not completed or failed.
-See [Questions](/concepts/sessions#questions) for replies, dismissal, and cancellation.
-
-`session.events.resync_required` means delivery overflowed or the cursor cannot match saved history. The server then disconnects.
-Discard live partial output, reload saved state, and reconnect with your last processed cursor.
-Do not advance the cursor from this control event.
-
-If your cursor exceeds the server history, reconnecting with it fails again.
-After a database restore or server change, rebuild local state from `after=0` and save a new cursor for that server.
+Keep message parts in the order they first appear. Replace live text with completed text and use the saved message’s `content` order when it arrives.
 
 ## One-shot `/run` stream
 
