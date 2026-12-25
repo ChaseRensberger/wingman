@@ -8,6 +8,7 @@ import {
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import {
+  ArrowUpIcon,
   CheckIcon,
   CopyIcon,
   GraphIcon,
@@ -36,15 +37,20 @@ function RouteComponent() {
   return (
     <>
       <Hero />
-      <footer className="px-4 py-8 text-center text-sm text-muted-foreground">
-        Built by{" "}
+      <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 border-t px-[clamp(1.25rem,7vw,6rem)] py-4 text-sm text-muted-foreground">
         <a
           href="https://rensberger.xyz/"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-link underline underline-offset-4"
+          className="inline-flex min-h-11 items-center text-link underline underline-offset-4"
         >
           Rensberger
+        </a>
+        <a
+          href="#root"
+          className={cn(buttonVariants({ variant: "link" }), "px-0 pointer-coarse:min-h-11")}
+        >
+          Back to top <ArrowUpIcon aria-hidden />
         </a>
       </footer>
     </>
