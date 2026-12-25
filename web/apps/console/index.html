@@ -10,24 +10,21 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Wingman</title>
     <script>
-      try {
-        const theme = localStorage.getItem("wingman-theme") || "default";
-        const mode = localStorage.getItem("wingman-theme-mode") || "system";
-        const resolvedMode =
-          mode === "system"
-            ? matchMedia("(prefers-color-scheme: dark)").matches
-              ? "dark"
-              : "light"
-            : mode;
-        if (
-          ["default", "gruvbox", "dracula"].includes(theme) &&
-          ["light", "dark"].includes(resolvedMode)
-        ) {
-          document.documentElement.dataset.theme = theme;
-          document.documentElement.dataset.mode = theme === "dracula" ? "dark" : resolvedMode;
-          document.documentElement.classList.add(theme === "dracula" ? "dark" : resolvedMode);
-        }
-      } catch {}
+      {
+        const modes = __THEME_MODES__;
+        let theme = "default";
+        let mode = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        try {
+          const savedTheme = localStorage.getItem("wingman-theme");
+          const savedMode = localStorage.getItem("wingman-theme-mode");
+          if (Object.hasOwn(modes, savedTheme)) theme = savedTheme;
+          if (savedMode === "light" || savedMode === "dark") mode = savedMode;
+        } catch {}
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.dataset.mode = modes[theme].includes(mode)
+          ? mode
+          : modes[theme][0];
+      }
     </script>
   </head>
   <body>

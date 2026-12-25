@@ -6,6 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 import os from "node:os";
 import path from "path";
 import { VitePWA } from "vite-plugin-pwa";
+import { themes } from "@wingman/core/themes/registry";
 
 import { readDaemonProxy } from "./daemon-proxy";
 
@@ -36,6 +37,13 @@ const daemonProxy = () => ({
 export default defineConfig({
   base: "/console/",
   plugins: [
+    {
+      name: "theme-modes",
+      transformIndexHtml(html) {
+        const modes = Object.fromEntries(themes.map((theme) => [theme.id, theme.modes]));
+        return html.replace("__THEME_MODES__", JSON.stringify(modes));
+      },
+    },
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
     react(),
     tailwindcss(),

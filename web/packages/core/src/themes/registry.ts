@@ -50,6 +50,11 @@ export function supportsColorMode(theme: Theme, mode: ColorMode) {
   return mode === "system" || theme.modes.includes(mode);
 }
 
-export function normalizeColorMode(_theme: Theme, mode: ColorMode): ColorMode {
-  return mode;
+export function normalizeColorMode(mode: string | null, fallback: ColorMode): ColorMode {
+  return mode === "light" || mode === "dark" || mode === "system" ? mode : fallback;
+}
+
+export function resolveColorMode(theme: Theme, mode: ColorMode, system: ResolvedColorMode) {
+  const preferred = mode === "system" ? system : mode;
+  return theme.modes.includes(preferred) ? preferred : theme.modes[0];
 }

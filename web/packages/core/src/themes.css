@@ -1,5 +1,12 @@
+:root[data-mode="light"] {
+  color-scheme: light;
+}
+
+:root[data-mode="dark"] {
+  color-scheme: dark;
+}
+
 :root,
-:root.dark,
 [data-theme="default"][data-mode="dark"] {
   --radius: 0.2rem;
   --background: #000;

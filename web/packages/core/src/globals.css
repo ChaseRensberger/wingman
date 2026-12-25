@@ -4,7 +4,7 @@
 
 @plugin "tailwindcss-animate";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:where(:root[data-mode="dark"], :root[data-mode="dark"] *));
 
 @utility sticky-header-glass {
   background-color: color-mix(in srgb, var(--background) 80%, transparent);

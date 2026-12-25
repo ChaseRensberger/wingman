@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import {
   getTheme,
   normalizeColorMode,
+  resolveColorMode,
   type ColorMode,
-  type ResolvedColorMode,
   type ThemeID,
 } from "#themes/registry";
 import { ThemeProviderContext } from "#components/theme-context";
@@ -17,69 +17,67 @@ type ThemeProviderProps = {
   storageKey?: string;
 };
 
+function preference(key: string) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function remember(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    return;
+  }
+}
+
+const query = "(prefers-color-scheme: dark)";
+
+function subscribe(update: () => void) {
+  const media = window.matchMedia(query);
+  media.addEventListener("change", update);
+  return () => media.removeEventListener("change", update);
+}
+
+function getSystemMode() {
+  return window.matchMedia(query).matches ? "dark" : "light";
+}
+
 export function ThemeProvider({
   children,
   defaultTheme = "default",
   defaultColorMode = "system",
   storageKey = "wingman-theme",
-  ...props
 }: ThemeProviderProps) {
-  const [theme, setThemeState] = useState(() =>
-    getTheme(localStorage.getItem(storageKey) ?? defaultTheme),
-  );
+  const [theme, setThemeState] = useState(() => getTheme(preference(storageKey) ?? defaultTheme));
   const [colorMode, setColorModeState] = useState<ColorMode>(() =>
-    normalizeColorMode(
-      theme,
-      (localStorage.getItem(`${storageKey}-mode`) as ColorMode) || defaultColorMode,
-    ),
+    normalizeColorMode(preference(`${storageKey}-mode`), defaultColorMode),
   );
-  const [systemColorMode, setSystemColorMode] = useState<ResolvedColorMode>(() =>
-    window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
-  );
-  const preferredColorMode = colorMode === "system" ? systemColorMode : colorMode;
-  const resolvedColorMode = theme.modes.includes(preferredColorMode)
-    ? preferredColorMode
-    : theme.modes[0];
+  const systemMode = useSyncExternalStore(subscribe, getSystemMode);
+  const resolvedColorMode = resolveColorMode(theme, colorMode, systemMode);
 
-  useEffect(() => {
-    if (colorMode !== "system") return;
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const updateSystemColorMode = () => setSystemColorMode(media.matches ? "dark" : "light");
-    updateSystemColorMode();
-    media.addEventListener("change", updateSystemColorMode);
-    return () => media.removeEventListener("change", updateSystemColorMode);
-  }, [colorMode]);
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = window.document.documentElement;
     root.dataset.theme = theme.id;
     root.dataset.mode = resolvedColorMode;
-    root.classList.toggle("dark", resolvedColorMode === "dark");
-    root.classList.toggle("light", resolvedColorMode === "light");
   }, [resolvedColorMode, theme]);
 
   const value = {
     theme,
     colorMode,
     resolvedColorMode,
-    setTheme: (id: ThemeID, mode?: ColorMode) => {
+    setTheme: (id: ThemeID) => {
       const nextTheme = getTheme(id);
-      const nextColorMode = normalizeColorMode(nextTheme, mode ?? colorMode);
-      localStorage.setItem(storageKey, nextTheme.id);
-      localStorage.setItem(`${storageKey}-mode`, nextColorMode);
       setThemeState(nextTheme);
-      setColorModeState(nextColorMode);
+      remember(storageKey, nextTheme.id);
     },
     setColorMode: (mode: ColorMode) => {
-      const nextColorMode = normalizeColorMode(theme, mode);
-      localStorage.setItem(`${storageKey}-mode`, nextColorMode);
-      setColorModeState(nextColorMode);
+      setColorModeState(mode);
+      remember(`${storageKey}-mode`, mode);
     },
   };
 
-  return (
-    <ThemeProviderContext.Provider {...props} value={value}>
-      {children}
-    </ThemeProviderContext.Provider>
-  );
+  return <ThemeProviderContext value={value}>{children}</ThemeProviderContext>;
 }
