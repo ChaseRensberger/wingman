@@ -29,7 +29,7 @@ import type {
   Session,
   SessionSummary,
   Agent,
-  Workspace,
+  Project,
   ModelCall,
   Provider,
   ProviderModel,
@@ -69,25 +69,25 @@ import {
 } from "@/lib/session-draft";
 
 type SessionDetailSearch = {
-  workspace?: string;
+  project?: string;
 };
 
 export const Route = createFileRoute("/sessions/$sessionId")({
   validateSearch: (search: Record<string, unknown>): SessionDetailSearch => ({
-    workspace: typeof search.workspace === "string" ? search.workspace : undefined,
+    project: typeof search.project === "string" ? search.project : undefined,
   }),
   component: SessionDetailPage,
 });
 
 function SessionDetailPage() {
   const { sessionId } = Route.useParams();
-  const { workspace: draftWorkspaceId } = Route.useSearch();
+  const { project: draftProjectId } = Route.useSearch();
   const navigate = useNavigate();
   const isDraft = sessionId === "new";
-  const storageKey = draftKey(sessionId, draftWorkspaceId);
+  const storageKey = draftKey(sessionId, draftProjectId);
   const [greeting] = useState(() => selectGreeting());
   const [session, setSession] = useState<Session | null>(null);
-  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [tools, setTools] = useState<ToolCatalogItem[] | null>(null);
@@ -98,11 +98,7 @@ function SessionDetailPage() {
   const [modelCalls, setModelCalls] = useState<ModelCall[]>([]);
   const [inspection, setInspection] = useState<InspectorSelection>(null);
   const [selectedAgentId, setSelectedAgent] = useState("");
-  const availableAgents = sessionAgents(
-    agents,
-    tools,
-    isDraft ? workspace?.path : session?.work_dir,
-  );
+  const availableAgents = sessionAgents(agents, tools, isDraft ? project?.path : session?.work_dir);
   const selectedAgent = selectSessionAgent(availableAgents, selectedAgentId)?.id ?? "";
   const [selectedProvider, setSelectedProvider] = useState("");
   const [selectedModel, setSelectedModel] = useState("");
@@ -155,19 +151,19 @@ function SessionDetailPage() {
           id: "new",
           version: 0,
           title: "New session",
-          workspace_id: draftWorkspaceId,
+          project_id: draftProjectId,
           history: [],
           created_at: now,
           updated_at: now,
         });
-        if (draftWorkspaceId) {
+        if (draftProjectId) {
           try {
-            setWorkspace((await client.workspaces.get(draftWorkspaceId)) as Workspace);
+            setProject((await client.projects.get(draftProjectId)) as Project);
           } catch {
-            setWorkspace(null);
+            setProject(null);
           }
         } else {
-          setWorkspace(null);
+          setProject(null);
         }
         setLoading(false);
         setModelCalls([]);
@@ -185,10 +181,10 @@ function SessionDetailPage() {
         setSession(data);
         setModelCalls(calls);
         setMacros(macroData);
-        if (data.workspace_id) {
-          setWorkspace((await client.workspaces.get(data.workspace_id)) as Workspace);
+        if (data.project_id) {
+          setProject((await client.projects.get(data.project_id)) as Project);
         } else {
-          setWorkspace(null);
+          setProject(null);
         }
       } catch (err) {
         console.error("Failed to load session", err);
@@ -197,7 +193,7 @@ function SessionDetailPage() {
         setLoading(false);
       }
     },
-    [draftWorkspaceId, sessionId],
+    [draftProjectId, sessionId],
   );
 
   const run = useSessionRun({ sessionId, loadSession, setSession });
@@ -346,22 +342,22 @@ function SessionDetailPage() {
               id: "new",
               version: 0,
               title: "New session",
-              workspace_id: draftWorkspaceId,
+              project_id: draftProjectId,
               history: [],
               created_at: now,
               updated_at: now,
             });
           }
-          const workspaceID = sessData?.workspace_id ?? (isDraft ? draftWorkspaceId : undefined);
-          let loadedWorkspace: Workspace | null = null;
-          if (workspaceID) {
+          const projectID = sessData?.project_id ?? (isDraft ? draftProjectId : undefined);
+          let loadedProject: Project | null = null;
+          if (projectID) {
             try {
-              loadedWorkspace = (await client.workspaces.get(workspaceID)) as Workspace;
+              loadedProject = (await client.projects.get(projectID)) as Project;
             } catch {
-              loadedWorkspace = null;
+              loadedProject = null;
             }
           }
-          setWorkspace(loadedWorkspace);
+          setProject(loadedProject);
           const modelMap: Record<string, ProviderModel[]> = Object.fromEntries(modelEntries);
           setAgents(agentsData);
           setTools(toolsData);
@@ -374,7 +370,7 @@ function SessionDetailPage() {
             sessionAgents(
               agentsData,
               toolsData,
-              isDraft ? loadedWorkspace?.path : sessData?.work_dir,
+              isDraft ? loadedProject?.path : sessData?.work_dir,
             ),
             pendingSubmissionRef.current?.agentId ?? localStorage.getItem(LAST_AGENT_ID_KEY) ?? "",
           );
@@ -411,7 +407,7 @@ function SessionDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [draftWorkspaceId, isDraft, sessionId]);
+  }, [draftProjectId, isDraft, sessionId]);
 
   useEffect(() => {
     if (!loading) setSelectedAgent(selectedAgent);
@@ -541,7 +537,7 @@ function SessionDetailPage() {
     try {
       if (isDraft) {
         const created = (await client.sessions.create(
-          draftWorkspaceId ? { workspace_id: draftWorkspaceId } : {},
+          draftProjectId ? { project_id: draftProjectId } : {},
         )) as SessionSummary;
         if (controller.signal.aborted) return;
         activeSessionId = created.id;
@@ -650,7 +646,7 @@ function SessionDetailPage() {
         updated = await renameSession(updated, title.trim());
       if (workingDirectoryChanged) updated = await moveSession(updated, workDir.trim());
       setSession((prev) => (prev && prev.id === updated.id ? { ...prev, ...updated } : prev));
-      if (workingDirectoryChanged) setWorkspace(null);
+      if (workingDirectoryChanged) setProject(null);
       setEditingSession(false);
     } catch (err) {
       showErrorToast(err);
@@ -749,7 +745,7 @@ function SessionDetailPage() {
     <div className="relative flex h-full min-h-0 flex-col bg-background">
       <SessionHeader
         session={session}
-        workspace={workspace}
+        project={project}
         calls={modelCalls}
         inspection={inspection}
         onInspect={setInspection}

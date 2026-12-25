@@ -26,7 +26,7 @@ function isEditableTarget(target: EventTarget | null) {
   );
 }
 
-export function CommandPalette({ workspace }: { workspace?: string }) {
+export function CommandPalette({ project }: { project?: string }) {
   const navigate = useNavigate();
   const { theme, colorMode, setColorMode, setTheme } = useTheme();
   const connection = useDaemonConnection();
@@ -68,7 +68,7 @@ export function CommandPalette({ workspace }: { workspace?: string }) {
 
   function navigateTo(to: (typeof navItems)[number]["to"]) {
     setOpen(false);
-    navigate({ to, search: to === "/sessions" ? { workspace } : {} });
+    navigate({ to, search: to === "/sessions" ? { project } : {} });
   }
 
   function selectTheme(themeID: typeof theme.id) {

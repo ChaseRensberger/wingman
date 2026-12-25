@@ -87,7 +87,7 @@ func newCommand(cfg daemonconfig.Config) *cli.Command {
 			authCommand(),
 			mcpCommand(),
 			agentCommand(),
-			workspaceCommand(),
+			projectCommand(),
 			doctorCommand(),
 			debugCommand(),
 			skillsCommand(),

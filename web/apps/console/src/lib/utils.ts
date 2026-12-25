@@ -88,7 +88,7 @@ function visibleOutputTokens(usage: Usage): number {
   return Math.max(0, usage.output_tokens - (usage.reasoning_tokens ?? 0));
 }
 
-export const workspaceColors = [
+export const projectColors = [
   "bg-link",
   "bg-muted-foreground",
   "bg-success",
@@ -97,10 +97,10 @@ export const workspaceColors = [
   "bg-input",
 ];
 
-export function workspaceColor(workspaceId: string) {
+export function projectColor(projectId: string) {
   let hash = 0;
-  for (let i = 0; i < workspaceId.length; i++) {
-    hash = (hash * 31 + workspaceId.charCodeAt(i)) | 0;
+  for (let i = 0; i < projectId.length; i++) {
+    hash = (hash * 31 + projectId.charCodeAt(i)) | 0;
   }
-  return workspaceColors[Math.abs(hash) % workspaceColors.length];
+  return projectColors[Math.abs(hash) % projectColors.length];
 }

@@ -42,7 +42,7 @@ Use the package's TypeScript declarations for exact arguments and return types.
 | `sessions.permissionGrants`   | `list`                                                                           |
 | `sessions.macros`             | `list`, `admit`                                                                  |
 | `sessions.actions`            | `admit`                                                                          |
-| `workspaces`                  | `list`, `create`, `get`, `update`, `delete`, `sessions.list`                     |
+| `projects`                    | `list`, `create`, `get`, `update`, `delete`, `sessions.list`                     |
 | `providers`                   | `list`, `get`, `models.list`, `models.get`                                       |
 | `providers.auth`              | `get`, `set`, `delete`                                                           |
 | `providers.oauth`             | `authorize`, `get`, `cancel`                                                     |

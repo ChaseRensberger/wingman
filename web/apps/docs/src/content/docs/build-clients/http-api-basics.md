@@ -19,7 +19,7 @@ By default, the session belongs to Wingman’s built-in client. To group your ap
 
 ## Send a message
 
-Find **Assist**, a built-in agent that works without a directory. Agents with file or shell tools need a `working_directory` or a workspace with a path when you create the session.
+Find **Assist**, a built-in agent that works without a directory. Agents with file or shell tools need a `working_directory` or a project with a path when you create the session.
 
 ```bash
 AGENT_ID=$(curl -fsS -u "$WINGMAN_AUTH" "$WINGMAN_URL/agents" \

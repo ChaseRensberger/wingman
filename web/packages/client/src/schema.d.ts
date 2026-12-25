@@ -315,6 +315,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Projects */
+        get: operations["listProjects"];
+        put?: never;
+        /** Create a Project */
+        post: operations["createProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a Project */
+        get: operations["getProject"];
+        /** Update a Project */
+        put: operations["updateProject"];
+        post?: never;
+        /** Delete a Project */
+        delete: operations["deleteProject"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Project sessions */
+        get: operations["listProjectSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/provider": {
         parameters: {
             query?: never;
@@ -1070,60 +1124,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workspaces": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Workspaces */
-        get: operations["listWorkspaces"];
-        put?: never;
-        /** Create a Workspace */
-        post: operations["createWorkspace"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/workspaces/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get a Workspace */
-        get: operations["getWorkspace"];
-        /** Update a Workspace */
-        put: operations["updateWorkspace"];
-        post?: never;
-        /** Delete a Workspace */
-        delete: operations["deleteWorkspace"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/workspaces/{id}/sessions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Workspace sessions */
-        get: operations["listWorkspaceSessions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1379,18 +1379,18 @@ export interface components {
         CreateClientResponse: {
             client: components["schemas"]["Client"];
         };
+        CreateProjectRequest: {
+            name: string;
+            path: string;
+        };
         CreateQuestionRequest: {
             id?: string;
             questions: components["schemas"]["Prompt"][] | null;
         };
         CreateSessionRequest: {
+            project_id?: string;
             title?: string;
             working_directory?: string;
-            workspace_id?: string;
-        };
-        CreateWorkspaceRequest: {
-            name: string;
-            path: string;
         };
         DiagnosticCause: {
             causes?: components["schemas"]["DiagnosticCause"][] | null;
@@ -1731,8 +1731,8 @@ export interface components {
         MoveSessionRequest: {
             /** Format: int64 */
             expected_version: number;
+            project_id?: string;
             working_directory?: string;
-            workspace_id?: string;
         };
         OauthAttemptDTO: {
             error?: string;
@@ -1864,6 +1864,14 @@ export interface components {
         };
         PluginsResponse: {
             plugins: components["schemas"]["RegisteredPlugin"][] | null;
+        };
+        Project: {
+            client_id?: string;
+            created_at: string;
+            id: string;
+            name: string;
+            path: string;
+            updated_at: string;
         };
         Prompt: {
             header: string;
@@ -2272,13 +2280,13 @@ export interface components {
             client_id?: string;
             created_at: string;
             id: string;
+            project_id?: string;
             run_status?: string;
             title?: string;
             updated_at: string;
             /** Format: int64 */
             version: number;
             work_dir?: string;
-            workspace_id?: string;
         };
         SessionDetail: {
             client_id?: string;
@@ -2287,13 +2295,13 @@ export interface components {
             id: string;
             latest_model_call?: components["schemas"]["ModelCall"];
             notices: components["schemas"]["SessionEvent"][] | null;
+            project_id?: string;
             run_status?: string;
             title?: string;
             updated_at: string;
             /** Format: int64 */
             version: number;
             work_dir?: string;
-            workspace_id?: string;
         };
         /** Session event */
         SessionEvent: {
@@ -2461,6 +2469,7 @@ export interface components {
             instruction_sources?: components["schemas"]["InstructionSource"][] | null;
             kind: string;
             message: string;
+            project_id?: string;
             request_id?: string;
             /** Format: int64 */
             sequence: number;
@@ -2471,7 +2480,6 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
             work_dir?: string;
-            workspace_id?: string;
         };
         SetProvidersAuthRequest: {
             providers: {
@@ -2692,7 +2700,7 @@ export interface components {
             permissions?: components["schemas"]["Rule"][] | null;
             tools?: string[] | null;
         };
-        UpdateWorkspaceRequest: {
+        UpdateProjectRequest: {
             name?: string;
             path?: string;
         };
@@ -2709,14 +2717,6 @@ export interface components {
             reasoning_tokens?: number;
             /** Format: int64 */
             total_tokens: number;
-        };
-        Workspace: {
-            client_id?: string;
-            created_at: string;
-            id: string;
-            name: string;
-            path: string;
-            updated_at: string;
         };
     };
     responses: never;
@@ -3480,6 +3480,214 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PluginsResponse"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listProjects: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client identity for resource attribution and scoping */
+                "X-Wingman-Client"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"][] | null;
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createProject: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client identity for resource attribution and scoping */
+                "X-Wingman-Client"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getProject: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client identity for resource attribution and scoping */
+                "X-Wingman-Client"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateProject: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client identity for resource attribution and scoping */
+                "X-Wingman-Client"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteProject: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client identity for resource attribution and scoping */
+                "X-Wingman-Client"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusResponse"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listProjectSessions: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client identity for resource attribution and scoping */
+                "X-Wingman-Client"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"][] | null;
                 };
             };
             /** @description Request failed */
@@ -5314,214 +5522,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ToolCatalogResponse"];
-                };
-            };
-            /** @description Request failed */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    listWorkspaces: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Client identity for resource attribution and scoping */
-                "X-Wingman-Client"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Workspace"][] | null;
-                };
-            };
-            /** @description Request failed */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    createWorkspace: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Client identity for resource attribution and scoping */
-                "X-Wingman-Client"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateWorkspaceRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Workspace"];
-                };
-            };
-            /** @description Request failed */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    getWorkspace: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Client identity for resource attribution and scoping */
-                "X-Wingman-Client"?: string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Workspace"];
-                };
-            };
-            /** @description Request failed */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    updateWorkspace: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Client identity for resource attribution and scoping */
-                "X-Wingman-Client"?: string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateWorkspaceRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Workspace"];
-                };
-            };
-            /** @description Request failed */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    deleteWorkspace: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Client identity for resource attribution and scoping */
-                "X-Wingman-Client"?: string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StatusResponse"];
-                };
-            };
-            /** @description Request failed */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    listWorkspaceSessions: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Client identity for resource attribution and scoping */
-                "X-Wingman-Client"?: string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Session"][] | null;
                 };
             };
             /** @description Request failed */

@@ -23,7 +23,7 @@ func sessionFlags() []cli.Flag {
 	return []cli.Flag{
 		&cli.StringFlag{Name: "title", Usage: "New session title"},
 		&cli.StringFlag{Name: "directory", Aliases: []string{"C"}, Usage: "Working directory (defaults to current directory)"},
-		&cli.StringFlag{Name: "workspace", Usage: "Workspace ID instead of a working directory"},
+		&cli.StringFlag{Name: "project", Usage: "Project ID instead of a working directory"},
 	}
 }
 
@@ -75,10 +75,10 @@ func optionalString(s string) *string {
 }
 
 func sessionLocation(cmd *cli.Command) (client.CreateSessionRequest, error) {
-	req := client.CreateSessionRequest{Title: optionalString(cmd.String("title")), WorkspaceId: optionalString(cmd.String("workspace"))}
-	if req.WorkspaceId != nil {
+	req := client.CreateSessionRequest{Title: optionalString(cmd.String("title")), ProjectId: optionalString(cmd.String("project"))}
+	if req.ProjectId != nil {
 		if cmd.IsSet("directory") {
-			return req, errors.New("choose --workspace or --directory")
+			return req, errors.New("choose --project or --directory")
 		}
 		return req, nil
 	}

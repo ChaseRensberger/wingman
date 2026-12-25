@@ -11,7 +11,7 @@ Run `wingman console` to open the local service in your browser. To start a sess
 wingman console .
 ```
 
-Wingman opens the workspace for that directory or creates one. The session appears in your history after you send the first message.
+Wingman opens the project for that directory or creates one. The session appears in your history after you send the first message.
 
 If you started Wingman with `wingman serve`, open `/console/` on that server. The default address is `http://localhost:2424/console/`. Use the [server credentials](/concepts/authentication) when prompted.
 

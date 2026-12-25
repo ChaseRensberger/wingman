@@ -64,8 +64,8 @@ type CreateClientResponse struct {
 	Client Client `json:"client"`
 }
 
-// Workspace is one client-owned saved context.
-type Workspace struct {
+// Project is one client-owned saved context.
+type Project struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	Path      string `json:"path"`
@@ -74,29 +74,29 @@ type Workspace struct {
 	UpdatedAt string `json:"updated_at"`
 }
 
-// CreateWorkspaceRequest creates a saved context.
-type CreateWorkspaceRequest struct {
+// CreateProjectRequest creates a saved context.
+type CreateProjectRequest struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
 }
 
-// UpdateWorkspaceRequest updates fields present in a saved context.
-type UpdateWorkspaceRequest struct {
+// UpdateProjectRequest updates fields present in a saved context.
+type UpdateProjectRequest struct {
 	Name *string `json:"name,omitempty"`
 	Path *string `json:"path,omitempty"`
 }
 
 // Session is the summary returned by list, create, and metadata commands.
 type Session struct {
-	ID          string `json:"id"`
-	RunStatus   string `json:"run_status,omitempty"`
-	Title       string `json:"title,omitempty"`
-	WorkDir     string `json:"work_dir,omitempty"`
-	WorkspaceID string `json:"workspace_id,omitempty"`
-	ClientID    string `json:"client_id,omitempty"`
-	CreatedAt   string `json:"created_at"`
-	UpdatedAt   string `json:"updated_at"`
-	Version     int64  `json:"version"`
+	ID        string `json:"id"`
+	RunStatus string `json:"run_status,omitempty"`
+	Title     string `json:"title,omitempty"`
+	WorkDir   string `json:"work_dir,omitempty"`
+	ProjectID string `json:"project_id,omitempty"`
+	ClientID  string `json:"client_id,omitempty"`
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
+	Version   int64  `json:"version"`
 }
 
 // SessionDetail adds transcript and latest model-call state to a session.
@@ -119,7 +119,7 @@ type Macro struct {
 type CreateSessionRequest struct {
 	Title            string `json:"title,omitempty"`
 	WorkingDirectory string `json:"working_directory,omitempty"`
-	WorkspaceID      string `json:"workspace_id,omitempty"`
+	ProjectID        string `json:"project_id,omitempty"`
 }
 
 // RenameSessionRequest changes session metadata at an expected version.
@@ -131,7 +131,7 @@ type RenameSessionRequest struct {
 // MoveSessionRequest changes session placement at an expected version.
 type MoveSessionRequest struct {
 	WorkingDirectory *string `json:"working_directory,omitempty"`
-	WorkspaceID      *string `json:"workspace_id,omitempty"`
+	ProjectID        *string `json:"project_id,omitempty"`
 	ExpectedVersion  int64   `json:"expected_version"`
 }
 

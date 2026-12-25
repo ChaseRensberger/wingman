@@ -228,7 +228,7 @@ func (m *sessionRunManager) execute(workerCtx context.Context, queued *store.Ses
 	if err == nil && current.Status != store.SessionRunStatusRunning {
 		return
 	}
-	sess := &store.Session{ID: queued.SessionID, WorkDir: queued.WorkDir, WorkspaceID: queued.WorkspaceID, ClientID: queued.ClientID}
+	sess := &store.Session{ID: queued.SessionID, WorkDir: queued.WorkDir, ProjectID: queued.ProjectID, ClientID: queued.ClientID}
 	var schema *api.OutputSchema
 	if err == nil && len(queued.OutputSchemaJSON) > 0 {
 		schema = &api.OutputSchema{}

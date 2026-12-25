@@ -17,7 +17,7 @@ func TestRunMigrationsCreatesCanonicalSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(migrations) != 4 || migrations[0].name != "init" || migrations[1].name != "model_input" || migrations[2].name != "agent_plugins" || migrations[3].name != "shared_plugins" {
+	if len(migrations) != 5 || migrations[0].name != "init" || migrations[1].name != "model_input" || migrations[2].name != "agent_plugins" || migrations[3].name != "shared_plugins" || migrations[4].name != "projects" {
 		t.Fatalf("unexpected migrations: %d", len(migrations))
 	}
 	var count int
@@ -29,9 +29,9 @@ func TestRunMigrationsCreatesCanonicalSchema(t *testing.T) {
 	}
 	for table, columns := range map[string][]string{
 		"agents":              {"permissions_json"},
-		"sessions":            {"aggregate_version"},
+		"sessions":            {"aggregate_version", "project_id"},
 		"messages":            {"run_id"},
-		"session_runs":        {"request_id", "request_hash", "admitted_version", "work_dir", "workspace_id", "client_id", "error_type", "effective_instructions", "instruction_sources_json", "skills_json", "kind", "action", "input_json", "recovery_attempts"},
+		"session_runs":        {"request_id", "request_hash", "admitted_version", "work_dir", "project_id", "client_id", "error_type", "effective_instructions", "instruction_sources_json", "skills_json", "kind", "action", "input_json", "recovery_attempts"},
 		"model_calls":         {"run_id", "provider_request_id"},
 		"model_input_blobs":   {"session_id", "hash", "content"},
 		"tool_uses":           {"run_id", "model_call_id", "assistant_message_id", "part_id", "ordinal", "call_id", "structured_json", "proposed_at", "replay_safe", "output_parts_json"},
@@ -46,7 +46,7 @@ func TestRunMigrationsCreatesCanonicalSchema(t *testing.T) {
 			}
 		}
 	}
-	for _, table := range []string{"agents", "clients", "workspaces", "sessions", "messages", "parts", "session_runs", "model_calls", "tool_uses", "permission_requests", "permission_grants", "session_events", "aggregate_events", "auth"} {
+	for _, table := range []string{"agents", "clients", "projects", "sessions", "messages", "parts", "session_runs", "model_calls", "tool_uses", "permission_requests", "permission_grants", "session_events", "aggregate_events", "auth"} {
 		if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, table).Scan(&count); err != nil || count != 1 {
 			t.Fatalf("table %s count=%d error=%v", table, count, err)
 		}
@@ -70,6 +70,49 @@ func TestRunMigrationsCreatesCanonicalSchema(t *testing.T) {
 		if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = ?`, index).Scan(&count); err != nil || count != 1 {
 			t.Fatalf("index %s count=%d error=%v", index, count, err)
 		}
+	}
+}
+
+func TestProjectMigrationPreservesSessionAndRunLinks(t *testing.T) {
+	db := testMigrationDB(t)
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(migrationsTable); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range migrations[:4] {
+		if err := applyMigration(db, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.Exec(`
+INSERT INTO workspaces (id, name, path, created_at, updated_at) VALUES ('wsp_old', 'Demo', '/demo', 't', 't');
+INSERT INTO sessions (id, workspace_id, created_at, updated_at) VALUES ('ses_old', 'wsp_old', 't', 't');
+INSERT INTO session_runs (id, session_id, workspace_id, admitted_version, sequence, status, message, agent_json, created_at, updated_at)
+VALUES ('run_old', 'ses_old', 'wsp_old', 2, 1, 'completed', 'hello', '{}', 't', 't');
+INSERT INTO aggregate_events (id, aggregate_type, aggregate_id, version, event_type, schema_version, payload_json, created_at) VALUES
+('evt_1', 'session', 'ses_old', 1, 'session.created', 1, '{"workspace_id":"wsp_old"}', 't'),
+('evt_2', 'session', 'ses_old', 2, 'session.run.admitted', 1, '{"run":{"workspace_id":"wsp_old"}}', 't');`); err != nil {
+		t.Fatal(err)
+	}
+	if err := runMigrations(db); err != nil {
+		t.Fatal(err)
+	}
+	var id string
+	err = db.QueryRow(`
+SELECT p.id FROM projects p
+JOIN sessions s ON s.project_id = p.id
+JOIN session_runs r ON r.project_id = p.id AND r.session_id = s.id
+JOIN aggregate_events a ON a.aggregate_id = s.id AND json_extract(a.payload_json, '$.project_id') = p.id
+JOIN aggregate_events b ON b.aggregate_id = s.id AND json_extract(b.payload_json, '$.run.project_id') = p.id
+WHERE p.path = '/demo' AND r.id = 'run_old'`).Scan(&id)
+	if err != nil || id != "wsp_old" {
+		t.Fatalf("migrated project ID = %q, error = %v", id, err)
+	}
+	if _, _, err := ParseID(id); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -27,35 +27,35 @@ type directoryEntry struct {
 	Path string `json:"path"`
 }
 
-var errWorkspaceBelongsToAnotherClient = errors.New("workspace belongs to another client")
+var errProjectBelongsToAnotherClient = errors.New("project belongs to another client")
 
-func (s *Server) workspaceForClient(clientID, workspaceID string) (*store.Workspace, error) {
-	workspace, err := s.store.GetWorkspace(workspaceID)
+func (s *Server) projectForClient(clientID, projectID string) (*store.Project, error) {
+	project, err := s.store.GetProject(projectID)
 	if err != nil {
 		return nil, err
 	}
-	if workspace.ClientID != clientID {
-		return nil, errWorkspaceBelongsToAnotherClient
+	if project.ClientID != clientID {
+		return nil, errProjectBelongsToAnotherClient
 	}
-	return workspace, nil
+	return project, nil
 }
 
-func (s *Server) authorizeWorkspaceForRequest(w http.ResponseWriter, r *http.Request, workspaceID string) (*store.Workspace, bool) {
+func (s *Server) authorizeProjectForRequest(w http.ResponseWriter, r *http.Request, projectID string) (*store.Project, bool) {
 	clientID, err := s.resolveClientID(r)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return nil, false
 	}
-	workspace, err := s.workspaceForClient(clientID, workspaceID)
+	project, err := s.projectForClient(clientID, projectID)
 	if err != nil {
-		if errors.Is(err, errWorkspaceBelongsToAnotherClient) {
+		if errors.Is(err, errProjectBelongsToAnotherClient) {
 			s.writeError(w, http.StatusForbidden, err.Error())
 		} else {
 			s.writeError(w, http.StatusNotFound, err.Error())
 		}
 		return nil, false
 	}
-	return workspace, true
+	return project, true
 }
 
 func (s *Server) handleListDirectories(w http.ResponseWriter, r *http.Request) {
@@ -96,12 +96,12 @@ func (s *Server) handleListDirectories(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, listing)
 }
 
-func (s *Server) handleCreateWorkspace(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 	if s.Ephemeral() {
 		s.ephemeralNotImplemented(w)
 		return
 	}
-	var req api.CreateWorkspaceRequest
+	var req api.CreateProjectRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		s.writeError(w, http.StatusBadRequest, "invalid request body")
 		return
@@ -120,74 +120,74 @@ func (s *Server) handleCreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusBadRequest, "name is required when no directory is set")
 		return
 	}
-	workspace := &store.Workspace{Name: name, Path: path}
+	project := &store.Project{Name: name, Path: path}
 	clientID, err := s.resolveClientID(r)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	workspace.ClientID = clientID
+	project.ClientID = clientID
 
-	if err := s.store.CreateWorkspace(workspace); err != nil {
-		if errors.Is(err, store.ErrWorkspaceNameExists) {
+	if err := s.store.CreateProject(project); err != nil {
+		if errors.Is(err, store.ErrProjectNameExists) {
 			s.writeError(w, http.StatusConflict, err.Error())
 			return
 		}
 		s.writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusCreated, apiWorkspace(workspace))
+	writeJSON(w, http.StatusCreated, apiProject(project))
 }
 
-func (s *Server) handleListWorkspaces(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleListProjects(w http.ResponseWriter, r *http.Request) {
 	if s.Ephemeral() {
 		s.ephemeralNotImplemented(w)
 		return
 	}
-	var workspaces []*store.Workspace
+	var projects []*store.Project
 	var err error
 	clientID, err := s.resolveClientID(r)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	workspaces, err = s.store.ListWorkspacesByClient(clientID)
+	projects, err = s.store.ListProjectsByClient(clientID)
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, apiWorkspaces(workspaces))
+	writeJSON(w, http.StatusOK, apiProjects(projects))
 }
 
-func (s *Server) handleGetWorkspace(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleGetProject(w http.ResponseWriter, r *http.Request) {
 	if s.Ephemeral() {
 		s.ephemeralNotImplemented(w)
 		return
 	}
-	workspace, ok := s.authorizeWorkspaceForRequest(w, r, chi.URLParam(r, "id"))
+	project, ok := s.authorizeProjectForRequest(w, r, chi.URLParam(r, "id"))
 	if !ok {
 		return
 	}
-	writeJSON(w, http.StatusOK, apiWorkspace(workspace))
+	writeJSON(w, http.StatusOK, apiProject(project))
 }
 
-func (s *Server) handleUpdateWorkspace(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request) {
 	if s.Ephemeral() {
 		s.ephemeralNotImplemented(w)
 		return
 	}
-	workspace, ok := s.authorizeWorkspaceForRequest(w, r, chi.URLParam(r, "id"))
+	project, ok := s.authorizeProjectForRequest(w, r, chi.URLParam(r, "id"))
 	if !ok {
 		return
 	}
 
-	var req api.UpdateWorkspaceRequest
+	var req api.UpdateProjectRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		s.writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 	if req.Name != nil {
-		workspace.Name = strings.TrimSpace(*req.Name)
+		project.Name = strings.TrimSpace(*req.Name)
 	}
 	if req.Path != nil {
 		path, err := session.ResolveWorkDir(*req.Path)
@@ -195,50 +195,50 @@ func (s *Server) handleUpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		workspace.Path = path
+		project.Path = path
 	}
-	if workspace.Name == "" {
+	if project.Name == "" {
 		s.writeError(w, http.StatusBadRequest, "name is required")
 		return
 	}
 
-	if err := s.store.UpdateWorkspace(workspace); err != nil {
-		if errors.Is(err, store.ErrWorkspaceNameExists) {
+	if err := s.store.UpdateProject(project); err != nil {
+		if errors.Is(err, store.ErrProjectNameExists) {
 			s.writeError(w, http.StatusConflict, err.Error())
 			return
 		}
 		s.writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, apiWorkspace(workspace))
+	writeJSON(w, http.StatusOK, apiProject(project))
 }
 
-func (s *Server) handleDeleteWorkspace(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleDeleteProject(w http.ResponseWriter, r *http.Request) {
 	if s.Ephemeral() {
 		s.ephemeralNotImplemented(w)
 		return
 	}
-	workspaceID := chi.URLParam(r, "id")
-	if _, ok := s.authorizeWorkspaceForRequest(w, r, workspaceID); !ok {
+	projectID := chi.URLParam(r, "id")
+	if _, ok := s.authorizeProjectForRequest(w, r, projectID); !ok {
 		return
 	}
-	if err := s.store.DeleteWorkspace(workspaceID); err != nil {
+	if err := s.store.DeleteProject(projectID); err != nil {
 		s.writeError(w, http.StatusNotFound, err.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, api.StatusResponse{Status: "deleted"})
 }
 
-func (s *Server) handleListWorkspaceSessions(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleListProjectSessions(w http.ResponseWriter, r *http.Request) {
 	if s.Ephemeral() {
 		s.ephemeralNotImplemented(w)
 		return
 	}
-	workspaceID := chi.URLParam(r, "id")
-	if _, ok := s.authorizeWorkspaceForRequest(w, r, workspaceID); !ok {
+	projectID := chi.URLParam(r, "id")
+	if _, ok := s.authorizeProjectForRequest(w, r, projectID); !ok {
 		return
 	}
-	sessions, err := s.store.ListSessionsByWorkspace(workspaceID)
+	sessions, err := s.store.ListSessionsByProject(projectID)
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, err.Error())
 		return

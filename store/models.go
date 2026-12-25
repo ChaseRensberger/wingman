@@ -25,7 +25,7 @@ type Session struct {
 	ID               string `json:"id"`
 	Title            string `json:"title,omitempty"`
 	WorkDir          string `json:"work_dir,omitempty"`
-	WorkspaceID      string `json:"workspace_id,omitempty"`
+	ProjectID        string `json:"project_id,omitempty"`
 	ClientID         string `json:"client_id,omitempty"`
 	CreatedAt        string `json:"created_at"`
 	UpdatedAt        string `json:"updated_at"`
@@ -187,7 +187,7 @@ type SessionRun struct {
 	RequestHash           string              `json:"-"`
 	AdmittedVersion       int64               `json:"admitted_version"`
 	WorkDir               string              `json:"work_dir,omitempty"`
-	WorkspaceID           string              `json:"workspace_id,omitempty"`
+	ProjectID             string              `json:"project_id,omitempty"`
 	ClientID              string              `json:"client_id,omitempty"`
 	Sequence              int                 `json:"sequence"`
 	Status                string              `json:"status"`
@@ -234,7 +234,7 @@ type SessionRunSettlement struct {
 	EventData      map[string]any
 }
 
-type Workspace struct {
+type Project struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	Path      string `json:"path"`

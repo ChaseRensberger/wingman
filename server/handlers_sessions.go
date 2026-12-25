@@ -51,9 +51,9 @@ func (s *Server) handleCreateSession(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	workDir, workspaceID, err := s.resolveSessionLocation(clientID, req.WorkingDirectory, req.WorkspaceID)
+	workDir, projectID, err := s.resolveSessionLocation(clientID, req.WorkingDirectory, req.ProjectID)
 	if err != nil {
-		if errors.Is(err, errWorkspaceBelongsToAnotherClient) {
+		if errors.Is(err, errProjectBelongsToAnotherClient) {
 			s.writeError(w, http.StatusForbidden, err.Error())
 		} else {
 			s.writeError(w, http.StatusBadRequest, err.Error())
@@ -61,7 +61,7 @@ func (s *Server) handleCreateSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sess := &store.Session{Title: title, WorkDir: workDir, WorkspaceID: workspaceID, ClientID: clientID}
+	sess := &store.Session{Title: title, WorkDir: workDir, ProjectID: projectID, ClientID: clientID}
 
 	if err := s.store.CreateSession(sess); err != nil {
 		s.writeError(w, http.StatusInternalServerError, err.Error())
@@ -302,31 +302,31 @@ func (s *Server) handleMoveSession(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	if (req.WorkingDirectory == nil) == (req.WorkspaceID == nil) {
-		s.writeError(w, http.StatusBadRequest, "exactly one of working_directory or workspace_id is required")
+	if (req.WorkingDirectory == nil) == (req.ProjectID == nil) {
+		s.writeError(w, http.StatusBadRequest, "exactly one of working_directory or project_id is required")
 		return
 	}
 	if req.ExpectedVersion <= 0 {
 		s.writeError(w, http.StatusBadRequest, "expected_version must be positive")
 		return
 	}
-	workingDirectory, workspaceID := "", ""
+	workingDirectory, projectID := "", ""
 	if req.WorkingDirectory != nil {
 		workingDirectory = *req.WorkingDirectory
 	}
-	if req.WorkspaceID != nil {
-		workspaceID = *req.WorkspaceID
+	if req.ProjectID != nil {
+		projectID = *req.ProjectID
 	}
-	workDir, resolvedWorkspaceID, err := s.resolveSessionLocation(sess.ClientID, workingDirectory, workspaceID)
+	workDir, resolvedProjectID, err := s.resolveSessionLocation(sess.ClientID, workingDirectory, projectID)
 	if err != nil {
-		if errors.Is(err, errWorkspaceBelongsToAnotherClient) {
+		if errors.Is(err, errProjectBelongsToAnotherClient) {
 			s.writeError(w, http.StatusForbidden, err.Error())
 		} else {
 			s.writeError(w, http.StatusBadRequest, err.Error())
 		}
 		return
 	}
-	sess, err = s.store.MoveSession(r.Context(), id, workDir, resolvedWorkspaceID, req.ExpectedVersion)
+	sess, err = s.store.MoveSession(r.Context(), id, workDir, resolvedProjectID, req.ExpectedVersion)
 	if s.writeSessionCommandError(w, err) {
 		return
 	}
@@ -349,16 +349,16 @@ func (s *Server) writeSessionCommandError(w http.ResponseWriter, err error) bool
 	return true
 }
 
-func (s *Server) resolveSessionLocation(clientID, workingDirectory, workspaceID string) (workDir string, resolvedWorkspaceID string, err error) {
-	if workspaceID != "" {
+func (s *Server) resolveSessionLocation(clientID, workingDirectory, projectID string) (workDir string, resolvedProjectID string, err error) {
+	if projectID != "" {
 		if workingDirectory != "" {
-			return "", "", fmt.Errorf("working_directory and workspace_id cannot both be set")
+			return "", "", fmt.Errorf("working_directory and project_id cannot both be set")
 		}
-		workspace, err := s.workspaceForClient(clientID, workspaceID)
+		project, err := s.projectForClient(clientID, projectID)
 		if err != nil {
 			return "", "", err
 		}
-		return workspace.Path, workspace.ID, nil
+		return project.Path, project.ID, nil
 	}
 	workDir, err = session.ResolveWorkDir(workingDirectory)
 	if err != nil {
@@ -718,7 +718,7 @@ func (s *Server) findAdmissionRetry(ctx context.Context, sess *store.Session, ca
 	if err != nil {
 		return nil, err
 	}
-	candidate.WorkDir, candidate.WorkspaceID, candidate.ClientID = sess.WorkDir, sess.WorkspaceID, sess.ClientID
+	candidate.WorkDir, candidate.ProjectID, candidate.ClientID = sess.WorkDir, sess.ProjectID, sess.ClientID
 	if candidate.Kind == "" {
 		candidate.Kind = store.SessionRunKindMessage
 	}

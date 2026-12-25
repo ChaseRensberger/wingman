@@ -108,7 +108,7 @@ export interface SessionSummary {
   version: number;
   title?: string;
   work_dir?: string;
-  workspace_id?: string;
+  project_id?: string;
   client_id?: string;
   created_at: string;
   updated_at: string;
@@ -126,7 +126,7 @@ export interface SessionRun {
   request_id?: string;
   admitted_version: number;
   work_dir?: string;
-  workspace_id?: string;
+  project_id?: string;
   client_id?: string;
   sequence: number;
   status:
@@ -208,7 +208,7 @@ export interface ToolUse {
   updated_at?: string;
 }
 
-export interface Workspace {
+export interface Project {
   id: string;
   name: string;
   path: string;

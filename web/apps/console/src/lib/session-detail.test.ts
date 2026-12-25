@@ -33,7 +33,7 @@ describe("session agent selection", () => {
     expect(sessionAgents([{ ...agents[0]!, tools: ["web_search", "read"] }], tools)).toEqual([]);
   });
 
-  test("shows all agents with a session or draft workspace directory", () => {
+  test("shows all agents with a session or draft project directory", () => {
     expect(sessionAgents(agents, tools, "/project")).toBe(agents);
   });
 

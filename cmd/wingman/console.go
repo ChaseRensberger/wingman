@@ -30,20 +30,20 @@ func consoleTargetURL(ctx context.Context, client consoleDaemonClient, directori
 	if dir == "" {
 		return "", errors.New("working directory is required")
 	}
-	var workspaces []api.Workspace
-	if err := client.DoJSON(ctx, http.MethodGet, "/workspaces", nil, &workspaces); err != nil {
+	var projects []api.Project
+	if err := client.DoJSON(ctx, http.MethodGet, "/projects", nil, &projects); err != nil {
 		return "", err
 	}
-	workspace, found := consoleWorkspaceForDirectory(workspaces, dir)
+	project, found := consoleProjectForDirectory(projects, dir)
 	for attempt := 0; !found && attempt < 2; attempt++ {
 		name := filepath.Base(dir)
-		for _, existing := range workspaces {
+		for _, existing := range projects {
 			if strings.EqualFold(existing.Name, name) {
 				name = dir
 				break
 			}
 		}
-		err := client.DoJSON(ctx, http.MethodPost, "/workspaces", api.CreateWorkspaceRequest{Name: name, Path: dir}, &workspace)
+		err := client.DoJSON(ctx, http.MethodPost, "/projects", api.CreateProjectRequest{Name: name, Path: dir}, &project)
 		if err == nil {
 			break
 		}
@@ -52,22 +52,22 @@ func consoleTargetURL(ctx context.Context, client consoleDaemonClient, directori
 			return "", err
 		}
 		// Another invocation can claim this directory or name after the initial list.
-		if listErr := client.DoJSON(ctx, http.MethodGet, "/workspaces", nil, &workspaces); listErr != nil {
+		if listErr := client.DoJSON(ctx, http.MethodGet, "/projects", nil, &projects); listErr != nil {
 			return "", listErr
 		}
-		workspace, found = consoleWorkspaceForDirectory(workspaces, dir)
+		project, found = consoleProjectForDirectory(projects, dir)
 		if !found && (name == dir || attempt == 1) {
-			return "", fmt.Errorf("create workspace: %w", err)
+			return "", fmt.Errorf("create project: %w", err)
 		}
 	}
-	return resolveURL(client.URL(), "/console/sessions/new?"+url.Values{"workspace": {workspace.ID}}.Encode())
+	return resolveURL(client.URL(), "/console/sessions/new?"+url.Values{"project": {project.ID}}.Encode())
 }
 
-func consoleWorkspaceForDirectory(workspaces []api.Workspace, dir string) (api.Workspace, bool) {
-	for _, workspace := range workspaces {
-		if workspace.Path != "" && filepath.Clean(workspace.Path) == dir {
-			return workspace, true
+func consoleProjectForDirectory(projects []api.Project, dir string) (api.Project, bool) {
+	for _, project := range projects {
+		if project.Path != "" && filepath.Clean(project.Path) == dir {
+			return project, true
 		}
 	}
-	return api.Workspace{}, false
+	return api.Project{}, false
 }

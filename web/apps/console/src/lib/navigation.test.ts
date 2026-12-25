@@ -1,24 +1,24 @@
 import { expect, test } from "bun:test";
 
-import { sessionsWorkspace } from "./navigation";
+import { sessionsProject } from "./navigation";
 
-test("keeps the selected workspace when switching from Sessions to Agents and back", () => {
-  const selected = sessionsWorkspace("/sessions", "workspace-a");
-  const away = sessionsWorkspace("/agents", undefined, selected);
-  expect(away).toBe("workspace-a");
-  expect(sessionsWorkspace("/sessions", away, away)).toBe("workspace-a");
+test("keeps the selected project when switching from Sessions to Agents and back", () => {
+  const selected = sessionsProject("/sessions", "project-a");
+  const away = sessionsProject("/agents", undefined, selected);
+  expect(away).toBe("project-a");
+  expect(sessionsProject("/sessions", away, away)).toBe("project-a");
 });
 
-test("remembers No workspace but clears the previous choice for All workspaces", () => {
-  const selected = sessionsWorkspace("/sessions/", "none", "workspace-a");
-  expect(sessionsWorkspace("/agents", undefined, selected)).toBe("none");
-  const all = sessionsWorkspace("/sessions", undefined, selected);
+test("remembers No project but clears the previous choice for All projects", () => {
+  const selected = sessionsProject("/sessions/", "none", "project-a");
+  expect(sessionsProject("/agents", undefined, selected)).toBe("none");
+  const all = sessionsProject("/sessions", undefined, selected);
   expect(all).toBeUndefined();
-  expect(sessionsWorkspace("/agents", undefined, all)).toBeUndefined();
+  expect(sessionsProject("/agents", undefined, all)).toBeUndefined();
 });
 
-test("updates the filter from the Sessions URL but not a draft session workspace", () => {
-  expect(sessionsWorkspace("/sessions", "workspace-b", "workspace-a")).toBe("workspace-b");
-  expect(sessionsWorkspace("/sessions/new", "workspace-b", "workspace-a")).toBe("workspace-a");
-  expect(sessionsWorkspace("/sessions", 42, "workspace-a")).toBeUndefined();
+test("updates the filter from the Sessions URL but not a draft session project", () => {
+  expect(sessionsProject("/sessions", "project-b", "project-a")).toBe("project-b");
+  expect(sessionsProject("/sessions/new", "project-b", "project-a")).toBe("project-a");
+  expect(sessionsProject("/sessions", 42, "project-a")).toBeUndefined();
 });

@@ -10,7 +10,7 @@ import (
 var ErrSessionNotFound = errors.New("session not found")
 var ErrClientNameExists = errors.New("client name already exists")
 var ErrClientIDExists = errors.New("client ID already exists")
-var ErrWorkspaceNameExists = errors.New("workspace name already exists")
+var ErrProjectNameExists = errors.New("project name already exists")
 var ErrSessionRunAdmissionConflict = errors.New("session run admission conflict")
 var ErrSessionRunNotFound = errors.New("session run not found")
 var ErrSessionRunTransitionConflict = errors.New("session run transition conflict")
@@ -65,7 +65,7 @@ type Store interface {
 	ListSessions() ([]*Session, error)
 	ListSessionsByClient(clientID string) ([]*Session, error)
 	RenameSession(ctx context.Context, id, title string, expectedVersion int64) (*Session, error)
-	MoveSession(ctx context.Context, id, workDir, workspaceID string, expectedVersion int64) (*Session, error)
+	MoveSession(ctx context.Context, id, workDir, projectID string, expectedVersion int64) (*Session, error)
 	PurgeSession(ctx context.Context, id string, expectedVersion int64) error
 	AdmitSessionRun(ctx context.Context, run SessionRun) (SessionRunAdmission, error)
 	GetSessionRun(ctx context.Context, sessionID, runID string) (*SessionRun, error)
@@ -138,13 +138,13 @@ type Store interface {
 	GetClient(id string) (*Client, error)
 	ListClients() ([]*Client, error)
 
-	CreateWorkspace(workspace *Workspace) error
-	GetWorkspace(id string) (*Workspace, error)
-	ListWorkspaces() ([]*Workspace, error)
-	ListWorkspacesByClient(clientID string) ([]*Workspace, error)
-	UpdateWorkspace(workspace *Workspace) error
-	DeleteWorkspace(id string) error
-	ListSessionsByWorkspace(workspaceID string) ([]*Session, error)
+	CreateProject(project *Project) error
+	GetProject(id string) (*Project, error)
+	ListProjects() ([]*Project, error)
+	ListProjectsByClient(clientID string) ([]*Project, error)
+	UpdateProject(project *Project) error
+	DeleteProject(id string) error
+	ListSessionsByProject(projectID string) ([]*Session, error)
 
 	GetAuth() (*Auth, error)
 	SetAuth(auth *Auth) error

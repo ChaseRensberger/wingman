@@ -20,7 +20,7 @@ The standard request timeout is 60 seconds. Session event endpoints and `/run` b
 JSON errors contain `error.code`, `error.message`, and `error.request_id`.
 The `X-Request-ID` response header contains the same request ID.
 
-`X-Wingman-Client` selects the client identity for sessions and workspaces.
+`X-Wingman-Client` selects the client identity for sessions and projects.
 If omitted, Wingman uses `cli_wingclient`. Client identities do not provide separate credentials or access boundaries.
 
 ## Main operations
@@ -31,7 +31,7 @@ If omitted, Wingman uses `cli_wingclient`. Client identities do not provide sepa
 | Service              | `GET /`, `POST /service/restart`                                                  |
 | Agents               | `GET` or `POST /agents`, `GET`, `PUT`, or `DELETE /agents/{id}`                   |
 | Clients              | `GET` or `POST /clients`, `GET /clients/{id}`, `GET /client`                      |
-| Workspaces           | `GET` or `POST /workspaces`, `GET`, `PUT`, or `DELETE /workspaces/{id}`           |
+| Projects             | `GET` or `POST /projects`, `GET`, `PUT`, or `DELETE /projects/{id}`               |
 | Sessions             | `GET` or `POST /sessions`, `GET /sessions/{id}`                                   |
 | Messages             | `POST /sessions/{id}/message`                                                     |
 | Runs                 | `GET /sessions/{id}/runs`, `GET /sessions/{id}/runs/{runID}`                      |
@@ -58,7 +58,7 @@ Create and list operations return session summaries. These contain metadata and 
 `GET /sessions/{id}` also returns `history` and, when available, `latest_model_call`.
 An empty history is `[]`.
 
-Create a session with either `working_directory` or `workspace_id`:
+Create a session with either `working_directory` or `project_id`:
 
 ```json
 {
@@ -67,8 +67,8 @@ Create a session with either `working_directory` or `workspace_id`:
 }
 ```
 
-The directory must exist on the Wingman computer. A workspace supplies its path when you create or move the session.
-Later workspace edits do not change existing sessions.
+The directory must exist on the Wingman computer. A project supplies its path when you create or move the session.
+Later project edits do not change existing sessions.
 
 ## Message request
 
@@ -105,11 +105,11 @@ Wingman rereads project instructions before each model call. See [Project Instru
 
 Read the session's current `version` before a change. A stale `expected_version` returns `409 Conflict`.
 
-| Operation | Request                                                                                             |
-| --------- | --------------------------------------------------------------------------------------------------- |
-| Rename    | `POST /sessions/{id}/rename` with `title` and `expected_version`                                    |
-| Move      | `POST /sessions/{id}/move` with `expected_version` and either `working_directory` or `workspace_id` |
-| Delete    | `DELETE /sessions/{id}?expected_version=<version>`                                                  |
+| Operation | Request                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------- |
+| Rename    | `POST /sessions/{id}/rename` with `title` and `expected_version`                                  |
+| Move      | `POST /sessions/{id}/move` with `expected_version` and either `working_directory` or `project_id` |
+| Delete    | `DELETE /sessions/{id}?expected_version=<version>`                                                |
 
 Rename and move return the updated summary. An unchanged title or location does not increase the version.
 Deletion permanently removes the session and its records. Wingman cancels active work and closes its streams before deletion returns success.

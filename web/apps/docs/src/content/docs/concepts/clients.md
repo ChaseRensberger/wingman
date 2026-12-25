@@ -1,11 +1,11 @@
 ---
 title: "Clients"
-description: "Group sessions and workspaces by application."
+description: "Group sessions and projects by application."
 ---
 
 # Clients
 
-A client ID groups an application’s sessions and workspaces. Requests without `X-Wingman-Client` use the default client, `cli_wingclient`.
+A client ID groups an application’s sessions and projects. Requests without `X-Wingman-Client` use the default client, `cli_wingclient`.
 
 Client IDs do not restrict access. Anyone with the [server credentials](/concepts/authentication) can select any registered client.
 

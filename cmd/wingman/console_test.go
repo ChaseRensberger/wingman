@@ -31,18 +31,18 @@ type consoleAPICall struct {
 }
 
 type fakeConsoleDaemonClient struct {
-	workspaces []api.Workspace
-	calls      []consoleAPICall
-	listErr    error
-	createErr  error
-	onCreate   func()
+	projects  []api.Project
+	calls     []consoleAPICall
+	listErr   error
+	createErr error
+	onCreate  func()
 }
 
 func (f *fakeConsoleDaemonClient) URL() string { return "http://127.0.0.1:2424" }
 
 func (f *fakeConsoleDaemonClient) DoJSON(_ context.Context, method, path string, body, result any) error {
 	f.calls = append(f.calls, consoleAPICall{method: method, path: path, body: body})
-	if path != "/workspaces" {
+	if path != "/projects" {
 		return fmt.Errorf("unexpected path: %s", path)
 	}
 	var value any
@@ -51,7 +51,7 @@ func (f *fakeConsoleDaemonClient) DoJSON(_ context.Context, method, path string,
 		if f.listErr != nil {
 			return f.listErr
 		}
-		value = f.workspaces
+		value = f.projects
 	case http.MethodPost:
 		if f.onCreate != nil {
 			f.onCreate()
@@ -59,10 +59,10 @@ func (f *fakeConsoleDaemonClient) DoJSON(_ context.Context, method, path string,
 		if f.createErr != nil {
 			return f.createErr
 		}
-		req := body.(api.CreateWorkspaceRequest)
-		workspace := api.Workspace{ID: "ws_new", Name: req.Name, Path: req.Path}
-		f.workspaces = append(f.workspaces, workspace)
-		value = workspace
+		req := body.(api.CreateProjectRequest)
+		project := api.Project{ID: "ws_new", Name: req.Name, Path: req.Path}
+		f.projects = append(f.projects, project)
+		value = project
 	default:
 		return fmt.Errorf("unexpected method: %s", method)
 	}
@@ -81,109 +81,109 @@ func TestConsoleCommandOpensHome(t *testing.T) {
 	}
 }
 
-func TestConsoleCommandCreatesWorkspaceForCurrentDirectory(t *testing.T) {
+func TestConsoleCommandCreatesProjectForCurrentDirectory(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
 	client := &fakeConsoleDaemonClient{}
 	target := runTestConsoleCommand(t, client, ".")
-	if target != client.URL()+"/console/sessions/new?workspace=ws_new" {
+	if target != client.URL()+"/console/sessions/new?project=ws_new" {
 		t.Fatalf("target = %q", target)
 	}
 	if len(client.calls) != 2 || client.calls[1].method != http.MethodPost {
 		t.Fatalf("calls = %#v", client.calls)
 	}
-	req := client.calls[1].body.(api.CreateWorkspaceRequest)
+	req := client.calls[1].body.(api.CreateProjectRequest)
 	if req.Path != dir || req.Name != filepath.Base(dir) {
-		t.Fatalf("workspace request = %#v", req)
+		t.Fatalf("project request = %#v", req)
 	}
-	// Opening another draft must not create another workspace or saved session.
+	// Opening another draft must not create another project or saved session.
 	runTestConsoleCommand(t, client, ".")
 	if len(client.calls) != 3 || client.calls[2].method != http.MethodGet {
 		t.Fatalf("calls after second invocation = %#v", client.calls)
 	}
 }
 
-func TestConsoleCommandReusesWorkspaceByPath(t *testing.T) {
+func TestConsoleCommandReusesProjectByPath(t *testing.T) {
 	dir := t.TempDir()
-	client := &fakeConsoleDaemonClient{workspaces: []api.Workspace{
+	client := &fakeConsoleDaemonClient{projects: []api.Project{
 		{ID: "ws_other", Name: filepath.Base(dir), Path: t.TempDir()},
-		{ID: "ws/a & b", Name: "Renamed workspace", Path: dir},
+		{ID: "ws/a & b", Name: "Renamed project", Path: dir},
 	}}
 	target := runTestConsoleCommand(t, client, filepath.Join(dir, "."))
 	parsed, err := url.Parse(target)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if parsed.Path != "/console/sessions/new" || parsed.Query().Get("workspace") != "ws/a & b" || len(client.calls) != 1 {
+	if parsed.Path != "/console/sessions/new" || parsed.Query().Get("project") != "ws/a & b" || len(client.calls) != 1 {
 		t.Fatalf("target = %q, calls = %#v", target, client.calls)
 	}
 }
 
-func TestConsoleWorkspaceNameCollision(t *testing.T) {
+func TestConsoleProjectNameCollision(t *testing.T) {
 	dir := t.TempDir()
-	client := &fakeConsoleDaemonClient{workspaces: []api.Workspace{
+	client := &fakeConsoleDaemonClient{projects: []api.Project{
 		{ID: "ws_other", Name: strings.ToUpper(filepath.Base(dir)), Path: t.TempDir()},
 	}}
 	runTestConsoleCommand(t, client, dir)
-	req := client.calls[1].body.(api.CreateWorkspaceRequest)
+	req := client.calls[1].body.(api.CreateProjectRequest)
 	if req.Name != dir || req.Path != dir {
-		t.Fatalf("workspace request = %#v", req)
+		t.Fatalf("project request = %#v", req)
 	}
 }
 
-func TestConsoleWorkspaceConcurrentCreation(t *testing.T) {
+func TestConsoleProjectConcurrentCreation(t *testing.T) {
 	dir := t.TempDir()
 	client := &fakeConsoleDaemonClient{createErr: &daemonclient.APIError{StatusCode: http.StatusConflict}}
 	client.onCreate = func() {
-		client.workspaces = []api.Workspace{{ID: "ws_concurrent", Path: dir}}
+		client.projects = []api.Project{{ID: "ws_concurrent", Path: dir}}
 	}
 	target := runTestConsoleCommand(t, client, dir)
-	if !strings.HasSuffix(target, "?workspace=ws_concurrent") || len(client.calls) != 3 {
+	if !strings.HasSuffix(target, "?project=ws_concurrent") || len(client.calls) != 3 {
 		t.Fatalf("target = %q, calls = %#v", target, client.calls)
 	}
 }
 
-func TestConsoleWorkspaceConcurrentNameCollision(t *testing.T) {
+func TestConsoleProjectConcurrentNameCollision(t *testing.T) {
 	dir := t.TempDir()
 	client := &fakeConsoleDaemonClient{}
 	client.onCreate = func() {
 		if len(client.calls) == 2 {
-			client.workspaces = []api.Workspace{{ID: "ws_other", Name: filepath.Base(dir), Path: t.TempDir()}}
+			client.projects = []api.Project{{ID: "ws_other", Name: filepath.Base(dir), Path: t.TempDir()}}
 			client.createErr = &daemonclient.APIError{StatusCode: http.StatusConflict}
 		} else {
 			client.createErr = nil
 		}
 	}
 	target := runTestConsoleCommand(t, client, dir)
-	if !strings.HasSuffix(target, "?workspace=ws_new") || len(client.calls) != 4 {
+	if !strings.HasSuffix(target, "?project=ws_new") || len(client.calls) != 4 {
 		t.Fatalf("target = %q, calls = %#v", target, client.calls)
 	}
-	first := client.calls[1].body.(api.CreateWorkspaceRequest)
-	retry := client.calls[3].body.(api.CreateWorkspaceRequest)
+	first := client.calls[1].body.(api.CreateProjectRequest)
+	retry := client.calls[3].body.(api.CreateProjectRequest)
 	if first.Name != filepath.Base(dir) || retry.Name != dir || retry.Path != dir {
 		t.Fatalf("first = %#v, retry = %#v", first, retry)
 	}
 }
 
-func TestConsoleWorkspaceFallbackConflict(t *testing.T) {
+func TestConsoleProjectFallbackConflict(t *testing.T) {
 	for _, sameDirectory := range []bool{true, false} {
 		t.Run(fmt.Sprintf("same-directory=%t", sameDirectory), func(t *testing.T) {
 			dir := t.TempDir()
 			client := &fakeConsoleDaemonClient{createErr: &daemonclient.APIError{StatusCode: http.StatusConflict}}
 			client.onCreate = func() {
 				if len(client.calls) == 2 {
-					client.workspaces = []api.Workspace{{ID: "ws_other", Name: filepath.Base(dir), Path: t.TempDir()}}
+					client.projects = []api.Project{{ID: "ws_other", Name: filepath.Base(dir), Path: t.TempDir()}}
 				} else {
 					path := t.TempDir()
 					if sameDirectory {
 						path = dir
 					}
-					client.workspaces = append(client.workspaces, api.Workspace{ID: "ws_fallback", Name: dir, Path: path})
+					client.projects = append(client.projects, api.Project{ID: "ws_fallback", Name: dir, Path: path})
 				}
 			}
 			target, err := consoleTargetURL(context.Background(), client, []string{dir})
 			if sameDirectory {
-				if err != nil || !strings.HasSuffix(target, "?workspace=ws_fallback") {
+				if err != nil || !strings.HasSuffix(target, "?project=ws_fallback") {
 					t.Fatalf("target = %q, error = %v", target, err)
 				}
 			} else if err == nil {
@@ -250,15 +250,15 @@ func TestConsoleBrowserFailure(t *testing.T) {
 	}
 }
 
-func TestConsoleWorkspaceWithAuthenticatedDaemon(t *testing.T) {
+func TestConsoleProjectWithAuthenticatedDaemon(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	credentials, err := daemonstate.EnsureServiceConfig()
 	if err != nil {
 		t.Fatal(err)
 	}
 	frontend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/workspaces") {
-			t.Error("workspace API reached the Console proxy")
+		if strings.HasPrefix(r.URL.Path, "/projects") {
+			t.Error("project API reached the Console proxy")
 		}
 		_, _ = w.Write([]byte("Console development frontend"))
 	}))
@@ -298,19 +298,19 @@ func TestConsoleWorkspaceWithAuthenticatedDaemon(t *testing.T) {
 			if err != nil || first != second {
 				t.Fatalf("first = %q, second = %q, error = %v", first, second, err)
 			}
-			var workspaces []api.Workspace
-			if err := client.DoJSON(context.Background(), http.MethodGet, "/workspaces", nil, &workspaces); err != nil {
+			var projects []api.Project
+			if err := client.DoJSON(context.Background(), http.MethodGet, "/projects", nil, &projects); err != nil {
 				t.Fatal(err)
 			}
-			if len(workspaces) != 1 || workspaces[0].Path != dir {
-				t.Fatalf("workspaces = %#v", workspaces)
+			if len(projects) != 1 || projects[0].Path != dir {
+				t.Fatalf("projects = %#v", projects)
 			}
 			parsed, err := url.Parse(first)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if parsed.Query().Get("workspace") != workspaces[0].ID {
-				t.Fatalf("target = %q, workspace = %#v", first, workspaces[0])
+			if parsed.Query().Get("project") != projects[0].ID {
+				t.Fatalf("target = %q, project = %#v", first, projects[0])
 			}
 		})
 	}

@@ -8,8 +8,8 @@ export type PendingSubmission = {
 
 export type SessionDraft = { text: string; pending?: PendingSubmission };
 
-export function draftKey(sessionId: string, workspace?: string) {
-  return `wingman-draft:${sessionId === "new" ? `new:${workspace ?? ""}` : sessionId}`;
+export function draftKey(sessionId: string, project?: string) {
+  return `wingman-draft:${sessionId === "new" ? `new:${project ?? ""}` : sessionId}`;
 }
 
 export function readDraft(key: string): SessionDraft {

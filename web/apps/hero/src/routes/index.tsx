@@ -116,7 +116,7 @@ const FEATURES = [
     icon: GraphIcon,
     title: "Shared server",
     description:
-      "Connect multiple applications to one Wingman server. Each can keep its own sessions and workspaces.",
+      "Connect multiple applications to one Wingman server. Each can keep its own sessions and projects.",
   },
   {
     icon: StackIcon,

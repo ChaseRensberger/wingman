@@ -26,7 +26,7 @@ type Store struct {
 	agents             map[string]*store.Agent
 	sessions           map[string]*store.Session
 	clients            map[string]*store.Client
-	workspaces         map[string]*store.Workspace
+	projects           map[string]*store.Project
 	messages           map[string]*store.StoredMessage
 	parts              map[string]*store.StoredPart
 	modelCalls         map[string]*store.ModelCall
@@ -48,7 +48,7 @@ func NewStore() *Store {
 		agents:             make(map[string]*store.Agent),
 		sessions:           make(map[string]*store.Session),
 		clients:            make(map[string]*store.Client),
-		workspaces:         make(map[string]*store.Workspace),
+		projects:           make(map[string]*store.Project),
 		messages:           make(map[string]*store.StoredMessage),
 		parts:              make(map[string]*store.StoredPart),
 		modelCalls:         make(map[string]*store.ModelCall),
@@ -79,7 +79,7 @@ func (s *Store) AdmitSessionRun(ctx context.Context, run store.SessionRun) (stor
 	if !ok {
 		return store.SessionRunAdmission{}, store.ErrSessionNotFound
 	}
-	run.WorkDir, run.WorkspaceID, run.ClientID = session.WorkDir, session.WorkspaceID, session.ClientID
+	run.WorkDir, run.ProjectID, run.ClientID = session.WorkDir, session.ProjectID, session.ClientID
 	hash, err := store.SessionRunRequestHash(run)
 	if err != nil {
 		return store.SessionRunAdmission{}, err
@@ -539,11 +539,11 @@ func copyClient(c *store.Client) *store.Client {
 	return &cp
 }
 
-func copyWorkspace(workspace *store.Workspace) *store.Workspace {
-	if workspace == nil {
+func copyProject(project *store.Project) *store.Project {
+	if project == nil {
 		return nil
 	}
-	cp := *workspace
+	cp := *project
 	return &cp
 }
 
@@ -778,50 +778,50 @@ func (s *Store) ListClients() ([]*store.Client, error) {
 	return out, nil
 }
 
-// ---- workspaces ---------------------------------------------------------------
+// ---- projects ---------------------------------------------------------------
 
-func (s *Store) CreateWorkspace(workspace *store.Workspace) error {
+func (s *Store) CreateProject(project *store.Project) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if workspace.ID == "" {
-		workspace.ID = store.NewID(store.PrefixWorkspace)
+	if project.ID == "" {
+		project.ID = store.NewID(store.PrefixProject)
 	}
 	now := store.Now()
-	workspace.CreatedAt = now
-	workspace.UpdatedAt = now
+	project.CreatedAt = now
+	project.UpdatedAt = now
 
-	if workspace.ClientID != "" {
-		if _, ok := s.clients[workspace.ClientID]; !ok {
-			return fmt.Errorf("client not found: %s", workspace.ClientID)
+	if project.ClientID != "" {
+		if _, ok := s.clients[project.ClientID]; !ok {
+			return fmt.Errorf("client not found: %s", project.ClientID)
 		}
 	}
-	if s.workspaceNameExists(workspace.ClientID, workspace.Name, "") {
-		return store.ErrWorkspaceNameExists
+	if s.projectNameExists(project.ClientID, project.Name, "") {
+		return store.ErrProjectNameExists
 	}
 
-	s.workspaces[workspace.ID] = copyWorkspace(workspace)
+	s.projects[project.ID] = copyProject(project)
 	return nil
 }
 
-func (s *Store) GetWorkspace(id string) (*store.Workspace, error) {
+func (s *Store) GetProject(id string) (*store.Project, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	workspace, ok := s.workspaces[id]
+	project, ok := s.projects[id]
 	if !ok {
-		return nil, fmt.Errorf("workspace not found: %s", id)
+		return nil, fmt.Errorf("project not found: %s", id)
 	}
-	return copyWorkspace(workspace), nil
+	return copyProject(project), nil
 }
 
-func (s *Store) ListWorkspaces() ([]*store.Workspace, error) {
+func (s *Store) ListProjects() ([]*store.Project, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	out := make([]*store.Workspace, 0, len(s.workspaces))
-	for _, workspace := range s.workspaces {
-		out = append(out, copyWorkspace(workspace))
+	out := make([]*store.Project, 0, len(s.projects))
+	for _, project := range s.projects {
+		out = append(out, copyProject(project))
 	}
 	sort.Slice(out, func(i, j int) bool {
 		return out[i].CreatedAt > out[j].CreatedAt
@@ -829,14 +829,14 @@ func (s *Store) ListWorkspaces() ([]*store.Workspace, error) {
 	return out, nil
 }
 
-func (s *Store) ListWorkspacesByClient(clientID string) ([]*store.Workspace, error) {
+func (s *Store) ListProjectsByClient(clientID string) ([]*store.Project, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	out := make([]*store.Workspace, 0)
-	for _, workspace := range s.workspaces {
-		if workspace.ClientID == clientID {
-			out = append(out, copyWorkspace(workspace))
+	out := make([]*store.Project, 0)
+	for _, project := range s.projects {
+		if project.ClientID == clientID {
+			out = append(out, copyProject(project))
 		}
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -845,31 +845,31 @@ func (s *Store) ListWorkspacesByClient(clientID string) ([]*store.Workspace, err
 	return out, nil
 }
 
-func (s *Store) UpdateWorkspace(workspace *store.Workspace) error {
+func (s *Store) UpdateProject(project *store.Project) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	existing, ok := s.workspaces[workspace.ID]
+	existing, ok := s.projects[project.ID]
 	if !ok {
-		return fmt.Errorf("workspace not found: %s", workspace.ID)
+		return fmt.Errorf("project not found: %s", project.ID)
 	}
-	if workspace.ClientID != "" {
-		if _, ok := s.clients[workspace.ClientID]; !ok {
-			return fmt.Errorf("client not found: %s", workspace.ClientID)
+	if project.ClientID != "" {
+		if _, ok := s.clients[project.ClientID]; !ok {
+			return fmt.Errorf("client not found: %s", project.ClientID)
 		}
 	}
-	if s.workspaceNameExists(workspace.ClientID, workspace.Name, workspace.ID) {
-		return store.ErrWorkspaceNameExists
+	if s.projectNameExists(project.ClientID, project.Name, project.ID) {
+		return store.ErrProjectNameExists
 	}
 
-	workspace.UpdatedAt = store.Now()
-	workspace.CreatedAt = existing.CreatedAt
-	s.workspaces[workspace.ID] = copyWorkspace(workspace)
+	project.UpdatedAt = store.Now()
+	project.CreatedAt = existing.CreatedAt
+	s.projects[project.ID] = copyProject(project)
 	return nil
 }
 
-func (s *Store) workspaceNameExists(clientID, name, excludeID string) bool {
-	for _, existing := range s.workspaces {
+func (s *Store) projectNameExists(clientID, name, excludeID string) bool {
+	for _, existing := range s.projects {
 		if existing.ID != excludeID && existing.ClientID == clientID && strings.EqualFold(existing.Name, name) {
 			return true
 		}
@@ -877,17 +877,17 @@ func (s *Store) workspaceNameExists(clientID, name, excludeID string) bool {
 	return false
 }
 
-func (s *Store) DeleteWorkspace(id string) error {
+func (s *Store) DeleteProject(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if _, ok := s.workspaces[id]; !ok {
-		return fmt.Errorf("workspace not found: %s", id)
+	if _, ok := s.projects[id]; !ok {
+		return fmt.Errorf("project not found: %s", id)
 	}
-	delete(s.workspaces, id)
+	delete(s.projects, id)
 	for _, sess := range s.sessions {
-		if sess.WorkspaceID == id {
-			sess.WorkspaceID = ""
+		if sess.ProjectID == id {
+			sess.ProjectID = ""
 		}
 	}
 	return nil
@@ -911,9 +911,9 @@ func (s *Store) CreateSession(session *store.Session) error {
 			return fmt.Errorf("client not found: %s", session.ClientID)
 		}
 	}
-	if session.WorkspaceID != "" {
-		if _, ok := s.workspaces[session.WorkspaceID]; !ok {
-			return fmt.Errorf("workspace not found: %s", session.WorkspaceID)
+	if session.ProjectID != "" {
+		if _, ok := s.projects[session.ProjectID]; !ok {
+			return fmt.Errorf("project not found: %s", session.ProjectID)
 		}
 	}
 	ref := store.AggregateRef{Type: store.AggregateSession, ID: session.ID}
@@ -1120,13 +1120,13 @@ func (s *Store) ListSessionsByClient(clientID string) ([]*store.Session, error) 
 	return out, nil
 }
 
-func (s *Store) ListSessionsByWorkspace(workspaceID string) ([]*store.Session, error) {
+func (s *Store) ListSessionsByProject(projectID string) ([]*store.Session, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	out := make([]*store.Session, 0)
 	for _, sess := range s.sessions {
-		if sess.WorkspaceID == workspaceID {
+		if sess.ProjectID == projectID {
 			out = append(out, copySession(sess))
 		}
 	}
@@ -1144,15 +1144,15 @@ func (s *Store) RenameSession(ctx context.Context, id, title string, expectedVer
 	return s.applySessionMetadataEvent(ctx, event, expectedVersion, "")
 }
 
-func (s *Store) MoveSession(ctx context.Context, id, workDir, workspaceID string, expectedVersion int64) (*store.Session, error) {
-	event, err := store.NewSessionMovedEvent(id, workDir, workspaceID, store.Now())
+func (s *Store) MoveSession(ctx context.Context, id, workDir, projectID string, expectedVersion int64) (*store.Session, error) {
+	event, err := store.NewSessionMovedEvent(id, workDir, projectID, store.Now())
 	if err != nil {
 		return nil, err
 	}
-	return s.applySessionMetadataEvent(ctx, event, expectedVersion, workspaceID)
+	return s.applySessionMetadataEvent(ctx, event, expectedVersion, projectID)
 }
 
-func (s *Store) applySessionMetadataEvent(_ context.Context, event store.AggregateEvent, expectedVersion int64, workspaceID string) (*store.Session, error) {
+func (s *Store) applySessionMetadataEvent(_ context.Context, event store.AggregateEvent, expectedVersion int64, projectID string) (*store.Session, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -1164,9 +1164,9 @@ func (s *Store) applySessionMetadataEvent(_ context.Context, event store.Aggrega
 		return nil, &store.AggregateVersionConflict{Aggregate: event.Aggregate, Expected: expectedVersion, Actual: existing.AggregateVersion}
 	}
 	event.ClientID = existing.ClientID
-	if workspaceID != "" {
-		if _, ok := s.workspaces[workspaceID]; !ok {
-			return nil, fmt.Errorf("workspace not found: %s", workspaceID)
+	if projectID != "" {
+		if _, ok := s.projects[projectID]; !ok {
+			return nil, fmt.Errorf("project not found: %s", projectID)
 		}
 	}
 	ref := event.Aggregate
@@ -1178,7 +1178,7 @@ func (s *Store) applySessionMetadataEvent(_ context.Context, event store.Aggrega
 	if event.Type == store.EventSessionRenamed && projected.Title == existing.Title {
 		return copySession(existing), nil
 	}
-	if event.Type == store.EventSessionMoved && projected.WorkDir == existing.WorkDir && projected.WorkspaceID == existing.WorkspaceID {
+	if event.Type == store.EventSessionMoved && projected.WorkDir == existing.WorkDir && projected.ProjectID == existing.ProjectID {
 		return copySession(existing), nil
 	}
 	s.globalSeq++

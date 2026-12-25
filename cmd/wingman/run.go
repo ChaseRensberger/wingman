@@ -30,7 +30,7 @@ func promptCommand() *cli.Command {
 			&cli.StringFlag{Name: "agent", Aliases: []string{"a"}, Usage: "Agent ID or name (defaults to Build for new sessions)"},
 			&cli.StringFlag{Name: "model", Aliases: []string{"m"}, Usage: "Model reference (provider/model)"},
 			&cli.StringFlag{Name: "session", Aliases: []string{"s"}, Usage: "Resume a session by ID"},
-			&cli.BoolFlag{Name: "continue", Aliases: []string{"c"}, Usage: "Resume the last updated session in this directory or workspace"},
+			&cli.BoolFlag{Name: "continue", Aliases: []string{"c"}, Usage: "Resume the last updated session in this directory or project"},
 			&cli.BoolFlag{Name: "ephemeral", Usage: "Run without saving a session"},
 			&cli.StringSliceFlag{Name: "file", Aliases: []string{"f"}, Usage: "Append a UTF-8 text file (repeatable)"},
 			&cli.StringFlag{Name: "format", Value: "text", Usage: "Output format: text, json, or jsonl"},
@@ -80,8 +80,8 @@ func latestSession(ctx context.Context, sdk *client.SDK, req client.CreateSessio
 	var id string
 	var latest time.Time
 	for _, item := range items {
-		if req.WorkspaceId != nil {
-			if item.WorkspaceID != *req.WorkspaceId {
+		if req.ProjectId != nil {
+			if item.ProjectID != *req.ProjectId {
 				continue
 			}
 		} else if item.WorkDir == "" || filepath.Clean(item.WorkDir) != *req.WorkingDirectory {
@@ -129,11 +129,11 @@ func runPrompt(ctx context.Context, cmd *cli.Command) error {
 	if id != "" && cont || ephemeral && (id != "" || cont) {
 		return errors.New("choose only one of --session, --continue, and --ephemeral")
 	}
-	if id != "" && (cmd.IsSet("workspace") || cmd.IsSet("directory")) {
+	if id != "" && (cmd.IsSet("project") || cmd.IsSet("directory")) {
 		return errors.New("--session uses its existing location")
 	}
-	if ephemeral && cmd.IsSet("workspace") {
-		return errors.New("--ephemeral does not support --workspace")
+	if ephemeral && cmd.IsSet("project") {
+		return errors.New("--ephemeral does not support --project")
 	}
 	if cmd.IsSet("title") && (id != "" || cont || ephemeral) {
 		return errors.New("--title requires a new persistent session")
@@ -200,12 +200,12 @@ func runPrompt(ctx context.Context, cmd *cli.Command) error {
 				model = previous.ModelRef
 			}
 		}
-	case req.WorkspaceId != nil:
-		workspace, err := decodeResponse[api.Workspace](sdk.GetWorkspace(ctx, *req.WorkspaceId, nil))
+	case req.ProjectId != nil:
+		project, err := decodeResponse[api.Project](sdk.GetProject(ctx, *req.ProjectId, nil))
 		if err != nil {
 			return err
 		}
-		dir = workspace.Path
+		dir = project.Path
 	default:
 		dir = *req.WorkingDirectory
 	}

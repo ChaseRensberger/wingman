@@ -45,22 +45,22 @@ func deleteResource(ctx context.Context, cmd *cli.Command, daemon managedDaemonA
 	return err
 }
 
-func workspaceCommand() *cli.Command {
-	name := func() cli.Flag { return &cli.StringFlag{Name: "name", Usage: "Workspace name"} }
-	edit := resourceCommand("edit", "Update a workspace name or directory", "<id>", manageWorkspace, name(), &cli.StringFlag{Name: "path", Usage: "Directory for new sessions"})
+func projectCommand() *cli.Command {
+	name := func() cli.Flag { return &cli.StringFlag{Name: "name", Usage: "Project name"} }
+	edit := resourceCommand("edit", "Update a project name or directory", "<id>", manageProject, name(), &cli.StringFlag{Name: "path", Usage: "Directory for new sessions"})
 	edit.Aliases = []string{"update"}
-	return &cli.Command{Name: "workspace", Usage: "Manage saved working directories", Commands: []*cli.Command{
-		resourceCommand("list", "List workspaces", "", manageWorkspace),
-		resourceCommand("create", "Save a directory and print its workspace ID", "[directory]", manageWorkspace, name()),
-		resourceCommand("get", "Show a workspace", "<id>", manageWorkspace),
+	return &cli.Command{Name: "project", Usage: "Manage saved working directories", Commands: []*cli.Command{
+		resourceCommand("list", "List projects", "", manageProject),
+		resourceCommand("create", "Save a directory and print its project ID", "[directory]", manageProject, name()),
+		resourceCommand("get", "Show a project", "<id>", manageProject),
 		edit,
-		resourceCommand("sessions", "List sessions linked to a workspace", "<id>", manageWorkspace),
-		resourceCommand("delete", "Remove a workspace and keep its sessions", "<id>", manageWorkspace),
+		resourceCommand("sessions", "List sessions linked to a project", "<id>", manageProject),
+		resourceCommand("delete", "Remove a project and keep its sessions", "<id>", manageProject),
 	}}
 }
 
-func manageWorkspace(ctx context.Context, cmd *cli.Command) error {
-	method, path := "GET", "/workspaces"
+func manageProject(ctx context.Context, cmd *cli.Command) error {
+	method, path := "GET", "/projects"
 	arg := cmd.Args().First()
 	var body any
 	if cmd.Name == "create" {
@@ -68,12 +68,12 @@ func manageWorkspace(ctx context.Context, cmd *cli.Command) error {
 		if err != nil {
 			return err
 		}
-		method, body = "POST", api.CreateWorkspaceRequest{Name: cmd.String("name"), Path: dir}
+		method, body = "POST", api.CreateProjectRequest{Name: cmd.String("name"), Path: dir}
 	} else if cmd.Name != "list" {
 		path += "/" + url.PathEscape(arg)
 	}
 	if cmd.Name == "edit" {
-		req := api.UpdateWorkspaceRequest{}
+		req := api.UpdateProjectRequest{}
 		if cmd.IsSet("name") {
 			req.Name = optionalString(strings.TrimSpace(cmd.String("name")))
 			if req.Name == nil {
@@ -107,7 +107,7 @@ func manageWorkspace(ctx context.Context, cmd *cli.Command) error {
 		}
 		return printSessions(cmd, sessions)
 	case "list":
-		var items []api.Workspace
+		var items []api.Project
 		if err := daemon.DoJSON(ctx, method, path, nil, &items); err != nil {
 			return err
 		}
@@ -121,17 +121,17 @@ func manageWorkspace(ctx context.Context, cmd *cli.Command) error {
 		}
 		return table.Flush()
 	}
-	var workspace api.Workspace
-	if err := daemon.DoJSON(ctx, method, path, body, &workspace); err != nil {
+	var project api.Project
+	if err := daemon.DoJSON(ctx, method, path, body, &project); err != nil {
 		return err
 	}
 	if cmd.Bool("json") {
-		return json.NewEncoder(out).Encode(workspace)
+		return json.NewEncoder(out).Encode(project)
 	}
 	if cmd.Name == "create" {
-		_, err = fmt.Fprintln(out, workspace.ID)
+		_, err = fmt.Fprintln(out, project.ID)
 	} else {
-		_, err = fmt.Fprintln(out, workspace.ID, workspace.Name, workspace.Path)
+		_, err = fmt.Fprintln(out, project.ID, project.Name, project.Path)
 	}
 	return err
 }

@@ -13,7 +13,7 @@ import {
 } from "@phosphor-icons/react";
 
 import { SessionContextSheet, type InspectorSelection } from "@/components/session-context-sheet";
-import type { ModelCall, Session, Workspace } from "@/lib/types";
+import type { ModelCall, Session, Project } from "@/lib/types";
 import { Button } from "@wingman/core/components/core/button";
 import {
   DropdownMenu,
@@ -27,7 +27,7 @@ import {
 
 type Props = {
   session: Session;
-  workspace: Workspace | null;
+  project: Project | null;
   calls: ModelCall[];
   inspection: InspectorSelection;
   onInspect: (value: InspectorSelection) => void;
@@ -60,13 +60,13 @@ export function SessionHeader(props: Props) {
         </h1>
       </div>
       <div className="hidden items-center gap-1 sm:flex">
-        {props.workspace && (
+        {props.project && (
           <span
             className="inline-flex max-w-48 items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground"
-            title={props.workspace.path || "Workspace has no directory"}
+            title={props.project.path || "Project has no directory"}
           >
             <FolderIcon className="size-3.5 shrink-0" />
-            <span className="truncate">{props.workspace.name}</span>
+            <span className="truncate">{props.project.name}</span>
           </span>
         )}
       </div>

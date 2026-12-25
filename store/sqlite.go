@@ -293,7 +293,7 @@ func replaceSQLiteSessionProjection(ctx context.Context, tx *immediateTx, projec
 	if _, err := tx.ExecContext(ctx, `DELETE FROM session_runs WHERE session_id = ?`, id); err != nil {
 		return fmt.Errorf("clear session runs: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO sessions (id, title, work_dir, workspace_id, client_id, created_at, updated_at, aggregate_version) VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?) ON CONFLICT(id) DO UPDATE SET title = excluded.title, work_dir = excluded.work_dir, workspace_id = excluded.workspace_id, client_id = excluded.client_id, created_at = excluded.created_at, updated_at = excluded.updated_at, aggregate_version = excluded.aggregate_version`, id, projection.Session.Title, projection.Session.WorkDir, projection.Session.WorkspaceID, projection.Session.ClientID, projection.Session.CreatedAt, projection.Session.UpdatedAt, projection.Session.AggregateVersion); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO sessions (id, title, work_dir, project_id, client_id, created_at, updated_at, aggregate_version) VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?) ON CONFLICT(id) DO UPDATE SET title = excluded.title, work_dir = excluded.work_dir, project_id = excluded.project_id, client_id = excluded.client_id, created_at = excluded.created_at, updated_at = excluded.updated_at, aggregate_version = excluded.aggregate_version`, id, projection.Session.Title, projection.Session.WorkDir, projection.Session.ProjectID, projection.Session.ClientID, projection.Session.CreatedAt, projection.Session.UpdatedAt, projection.Session.AggregateVersion); err != nil {
 		return fmt.Errorf("replace session: %w", err)
 	}
 	for _, run := range projection.Runs {
@@ -313,7 +313,7 @@ func replaceSQLiteSessionProjection(ctx context.Context, tx *immediateTx, projec
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO session_runs (id, session_id, request_id, request_hash, admitted_version, work_dir, workspace_id, client_id, sequence, status, kind, message, action, input_json, agent_json, effective_instructions, instruction_sources_json, skills_json, output_schema_json, error_type, error_message, created_at, started_at, completed_at, updated_at) VALUES (?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?)`, run.ID, run.SessionID, run.RequestID, run.RequestHash, run.AdmittedVersion, run.WorkDir, run.WorkspaceID, run.ClientID, run.Sequence, run.Status, kind, run.Message, run.Action, nullableJSON(run.InputJSON), string(agent), run.EffectiveInstructions, string(sources), string(skills), nullableBytes(run.OutputSchemaJSON), run.ErrorType, run.ErrorMessage, formatTime(run.CreatedAt), nullableTime(run.StartedAt), nullableTime(run.CompletedAt), formatTime(run.UpdatedAt)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO session_runs (id, session_id, request_id, request_hash, admitted_version, work_dir, project_id, client_id, sequence, status, kind, message, action, input_json, agent_json, effective_instructions, instruction_sources_json, skills_json, output_schema_json, error_type, error_message, created_at, started_at, completed_at, updated_at) VALUES (?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?)`, run.ID, run.SessionID, run.RequestID, run.RequestHash, run.AdmittedVersion, run.WorkDir, run.ProjectID, run.ClientID, run.Sequence, run.Status, kind, run.Message, run.Action, nullableJSON(run.InputJSON), string(agent), run.EffectiveInstructions, string(sources), string(skills), nullableBytes(run.OutputSchemaJSON), run.ErrorType, run.ErrorMessage, formatTime(run.CreatedAt), nullableTime(run.StartedAt), nullableTime(run.CompletedAt), formatTime(run.UpdatedAt)); err != nil {
 			return fmt.Errorf("insert session run: %w", err)
 		}
 		completion, err := json.Marshal(run.Completion)
@@ -723,17 +723,17 @@ func (s *SQLiteStore) ListClients() ([]*Client, error) {
 	return out, rows.Err()
 }
 
-// ---- workspaces ---------------------------------------------------------------
+// ---- projects ---------------------------------------------------------------
 
-// CreateWorkspace inserts a saved working directory. If workspace.ID is empty, a
+// CreateProject inserts a saved working directory. If project.ID is empty, a
 // fresh KSUID is minted. CreatedAt/UpdatedAt are always overwritten with Now().
-func (s *SQLiteStore) CreateWorkspace(workspace *Workspace) error {
-	if workspace.ID == "" {
-		workspace.ID = NewID(PrefixWorkspace)
+func (s *SQLiteStore) CreateProject(project *Project) error {
+	if project.ID == "" {
+		project.ID = NewID(PrefixProject)
 	}
 	now := Now()
-	workspace.CreatedAt = now
-	workspace.UpdatedAt = now
+	project.CreatedAt = now
+	project.UpdatedAt = now
 
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -741,84 +741,84 @@ func (s *SQLiteStore) CreateWorkspace(workspace *Workspace) error {
 	}
 	defer tx.Rollback()
 
-	if workspace.ClientID != "" {
+	if project.ClientID != "" {
 		var exists int
-		if err := tx.QueryRow(`SELECT 1 FROM clients WHERE id = ?`, workspace.ClientID).Scan(&exists); err != nil {
+		if err := tx.QueryRow(`SELECT 1 FROM clients WHERE id = ?`, project.ClientID).Scan(&exists); err != nil {
 			if err == sql.ErrNoRows {
-				return fmt.Errorf("client not found: %s", workspace.ClientID)
+				return fmt.Errorf("client not found: %s", project.ClientID)
 			}
 			return fmt.Errorf("verify client: %w", err)
 		}
 	}
-	if err := verifyWorkspaceNameAvailable(tx, workspace.ClientID, workspace.Name, ""); err != nil {
+	if err := verifyProjectNameAvailable(tx, project.ClientID, project.Name, ""); err != nil {
 		return err
 	}
 
 	var clientIDPtr *string
-	if workspace.ClientID != "" {
-		clientIDPtr = &workspace.ClientID
+	if project.ClientID != "" {
+		clientIDPtr = &project.ClientID
 	}
 	if _, err := tx.Exec(`
-		INSERT INTO workspaces (id, name, path, client_id, created_at, updated_at)
+		INSERT INTO projects (id, name, path, client_id, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?)
-	`, workspace.ID, workspace.Name, workspace.Path, clientIDPtr, workspace.CreatedAt, workspace.UpdatedAt); err != nil {
-		return fmt.Errorf("insert workspace: %w", err)
+	`, project.ID, project.Name, project.Path, clientIDPtr, project.CreatedAt, project.UpdatedAt); err != nil {
+		return fmt.Errorf("insert project: %w", err)
 	}
 
 	return tx.Commit()
 }
 
-// GetWorkspace returns the workspace with the given ID, or an error if not found.
-func (s *SQLiteStore) GetWorkspace(id string) (*Workspace, error) {
-	var workspace Workspace
+// GetProject returns the project with the given ID, or an error if not found.
+func (s *SQLiteStore) GetProject(id string) (*Project, error) {
+	var project Project
 	var clientID sql.NullString
 	err := s.db.QueryRow(`
-		SELECT id, name, path, client_id, created_at, updated_at FROM workspaces WHERE id = ?
-	`, id).Scan(&workspace.ID, &workspace.Name, &workspace.Path, &clientID, &workspace.CreatedAt, &workspace.UpdatedAt)
+		SELECT id, name, path, client_id, created_at, updated_at FROM projects WHERE id = ?
+	`, id).Scan(&project.ID, &project.Name, &project.Path, &clientID, &project.CreatedAt, &project.UpdatedAt)
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("workspace not found: %s", id)
+		return nil, fmt.Errorf("project not found: %s", id)
 	}
 	if err != nil {
 		return nil, err
 	}
-	workspace.ClientID = clientID.String
-	return &workspace, nil
+	project.ClientID = clientID.String
+	return &project, nil
 }
 
-// ListWorkspaces returns every workspace, newest first by created_at.
-func (s *SQLiteStore) ListWorkspaces() ([]*Workspace, error) {
+// ListProjects returns every project, newest first by created_at.
+func (s *SQLiteStore) ListProjects() ([]*Project, error) {
 	rows, err := s.db.Query(`
-		SELECT id, name, path, client_id, created_at, updated_at FROM workspaces ORDER BY created_at DESC
+		SELECT id, name, path, client_id, created_at, updated_at FROM projects ORDER BY created_at DESC
 	`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	return scanWorkspaces(rows)
+	return scanProjects(rows)
 }
 
-// ListWorkspacesByClient returns every workspace attributed to a specific client.
-func (s *SQLiteStore) ListWorkspacesByClient(clientID string) ([]*Workspace, error) {
+// ListProjectsByClient returns every project attributed to a specific client.
+func (s *SQLiteStore) ListProjectsByClient(clientID string) ([]*Project, error) {
 	rows, err := s.db.Query(`
-		SELECT id, name, path, client_id, created_at, updated_at FROM workspaces WHERE client_id = ? ORDER BY created_at DESC
+		SELECT id, name, path, client_id, created_at, updated_at FROM projects WHERE client_id = ? ORDER BY created_at DESC
 	`, clientID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	return scanWorkspaces(rows)
+	return scanProjects(rows)
 }
 
-func scanWorkspaces(rows *sql.Rows) ([]*Workspace, error) {
-	var out []*Workspace
+func scanProjects(rows *sql.Rows) ([]*Project, error) {
+	var out []*Project
 	for rows.Next() {
-		var workspace Workspace
+		var project Project
 		var clientID sql.NullString
-		if err := rows.Scan(&workspace.ID, &workspace.Name, &workspace.Path, &clientID, &workspace.CreatedAt, &workspace.UpdatedAt); err != nil {
+		if err := rows.Scan(&project.ID, &project.Name, &project.Path, &clientID, &project.CreatedAt, &project.UpdatedAt); err != nil {
 			return nil, err
 		}
-		workspace.ClientID = clientID.String
-		out = append(out, &workspace)
+		project.ClientID = clientID.String
+		out = append(out, &project)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -826,20 +826,20 @@ func scanWorkspaces(rows *sql.Rows) ([]*Workspace, error) {
 	return out, nil
 }
 
-// UpdateWorkspace overwrites the workspace's mutable fields.
-func (s *SQLiteStore) UpdateWorkspace(workspace *Workspace) error {
-	workspace.UpdatedAt = Now()
-	if err := verifyWorkspaceNameAvailable(s.db, workspace.ClientID, workspace.Name, workspace.ID); err != nil {
+// UpdateProject overwrites the project's mutable fields.
+func (s *SQLiteStore) UpdateProject(project *Project) error {
+	project.UpdatedAt = Now()
+	if err := verifyProjectNameAvailable(s.db, project.ClientID, project.Name, project.ID); err != nil {
 		return err
 	}
 	var clientIDPtr *string
-	if workspace.ClientID != "" {
-		clientIDPtr = &workspace.ClientID
+	if project.ClientID != "" {
+		clientIDPtr = &project.ClientID
 	}
 
 	res, err := s.db.Exec(`
-		UPDATE workspaces SET name = ?, path = ?, client_id = ?, updated_at = ? WHERE id = ?
-	`, workspace.Name, workspace.Path, clientIDPtr, workspace.UpdatedAt, workspace.ID)
+		UPDATE projects SET name = ?, path = ?, client_id = ?, updated_at = ? WHERE id = ?
+	`, project.Name, project.Path, clientIDPtr, project.UpdatedAt, project.ID)
 	if err != nil {
 		return err
 	}
@@ -848,7 +848,7 @@ func (s *SQLiteStore) UpdateWorkspace(workspace *Workspace) error {
 		return err
 	}
 	if n == 0 {
-		return fmt.Errorf("workspace not found: %s", workspace.ID)
+		return fmt.Errorf("project not found: %s", project.ID)
 	}
 	return nil
 }
@@ -857,10 +857,10 @@ type queryer interface {
 	QueryRow(query string, args ...any) *sql.Row
 }
 
-func verifyWorkspaceNameAvailable(q queryer, clientID, name, excludeID string) error {
+func verifyProjectNameAvailable(q queryer, clientID, name, excludeID string) error {
 	var exists int
 	err := q.QueryRow(`
-		SELECT 1 FROM workspaces
+		SELECT 1 FROM projects
 		WHERE COALESCE(client_id, '') = COALESCE(?, '')
 			AND name = ? COLLATE NOCASE
 			AND id != ?
@@ -871,13 +871,13 @@ func verifyWorkspaceNameAvailable(q queryer, clientID, name, excludeID string) e
 	if err != nil {
 		return err
 	}
-	return ErrWorkspaceNameExists
+	return ErrProjectNameExists
 }
 
-// DeleteWorkspace removes the workspace. Linked sessions keep their work_dir and
-// have workspace_id set to NULL by the foreign key.
-func (s *SQLiteStore) DeleteWorkspace(id string) error {
-	res, err := s.db.Exec(`DELETE FROM workspaces WHERE id = ?`, id)
+// DeleteProject removes the project. Linked sessions keep their work_dir and
+// have project_id set to NULL by the foreign key.
+func (s *SQLiteStore) DeleteProject(id string) error {
+	res, err := s.db.Exec(`DELETE FROM projects WHERE id = ?`, id)
 	if err != nil {
 		return err
 	}
@@ -886,7 +886,7 @@ func (s *SQLiteStore) DeleteWorkspace(id string) error {
 		return err
 	}
 	if n == 0 {
-		return fmt.Errorf("workspace not found: %s", id)
+		return fmt.Errorf("project not found: %s", id)
 	}
 	return nil
 }
@@ -919,13 +919,13 @@ func (s *SQLiteStore) CreateSession(session *Session) error {
 			return fmt.Errorf("verify client: %w", err)
 		}
 	}
-	if session.WorkspaceID != "" {
+	if session.ProjectID != "" {
 		var exists int
-		if err := tx.QueryRowContext(ctx, `SELECT 1 FROM workspaces WHERE id = ?`, session.WorkspaceID).Scan(&exists); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT 1 FROM projects WHERE id = ?`, session.ProjectID).Scan(&exists); err != nil {
 			if err == sql.ErrNoRows {
-				return fmt.Errorf("workspace not found: %s", session.WorkspaceID)
+				return fmt.Errorf("project not found: %s", session.ProjectID)
 			}
-			return fmt.Errorf("verify workspace: %w", err)
+			return fmt.Errorf("verify project: %w", err)
 		}
 	}
 	event, err := NewSessionCreatedEvent(*session)
@@ -945,18 +945,18 @@ func (s *SQLiteStore) CreateSession(session *Session) error {
 	if projected.WorkDir != "" {
 		workDirPtr = &projected.WorkDir
 	}
-	var workspaceIDPtr *string
-	if projected.WorkspaceID != "" {
-		workspaceIDPtr = &projected.WorkspaceID
+	var projectIDPtr *string
+	if projected.ProjectID != "" {
+		projectIDPtr = &projected.ProjectID
 	}
 	var clientIDPtr *string
 	if projected.ClientID != "" {
 		clientIDPtr = &projected.ClientID
 	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO sessions (id, title, work_dir, workspace_id, client_id, created_at, updated_at, aggregate_version)
+		INSERT INTO sessions (id, title, work_dir, project_id, client_id, created_at, updated_at, aggregate_version)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-	`, projected.ID, projected.Title, workDirPtr, workspaceIDPtr, clientIDPtr, projected.CreatedAt, projected.UpdatedAt, projected.AggregateVersion); err != nil {
+	`, projected.ID, projected.Title, workDirPtr, projectIDPtr, clientIDPtr, projected.CreatedAt, projected.UpdatedAt, projected.AggregateVersion); err != nil {
 		return fmt.Errorf("insert session: %w", err)
 	}
 
@@ -971,11 +971,11 @@ func (s *SQLiteStore) CreateSession(session *Session) error {
 func (s *SQLiteStore) GetSession(id string) (*Session, error) {
 	var session Session
 	var workDir sql.NullString
-	var workspaceID sql.NullString
+	var projectID sql.NullString
 	var clientID sql.NullString
 	err := s.db.QueryRow(`
-		SELECT id, title, work_dir, workspace_id, client_id, created_at, updated_at, aggregate_version FROM sessions WHERE id = ?
-	`, id).Scan(&session.ID, &session.Title, &workDir, &workspaceID, &clientID, &session.CreatedAt, &session.UpdatedAt, &session.AggregateVersion)
+		SELECT id, title, work_dir, project_id, client_id, created_at, updated_at, aggregate_version FROM sessions WHERE id = ?
+	`, id).Scan(&session.ID, &session.Title, &workDir, &projectID, &clientID, &session.CreatedAt, &session.UpdatedAt, &session.AggregateVersion)
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("session not found: %s", id)
 	}
@@ -983,7 +983,7 @@ func (s *SQLiteStore) GetSession(id string) (*Session, error) {
 		return nil, err
 	}
 	session.WorkDir = workDir.String
-	session.WorkspaceID = workspaceID.String
+	session.ProjectID = projectID.String
 	session.ClientID = clientID.String
 	return &session, nil
 }
@@ -992,7 +992,7 @@ func (s *SQLiteStore) GetSession(id string) (*Session, error) {
 // loaded automatically; use ListMessages for message retrieval.
 func (s *SQLiteStore) ListSessions() ([]*Session, error) {
 	rows, err := s.db.Query(`
-		SELECT id, title, work_dir, workspace_id, client_id, created_at, updated_at, aggregate_version FROM sessions ORDER BY created_at DESC
+		SELECT id, title, work_dir, project_id, client_id, created_at, updated_at, aggregate_version FROM sessions ORDER BY created_at DESC
 	`)
 	if err != nil {
 		return nil, err
@@ -1003,13 +1003,13 @@ func (s *SQLiteStore) ListSessions() ([]*Session, error) {
 	for rows.Next() {
 		var sess Session
 		var workDir sql.NullString
-		var workspaceID sql.NullString
+		var projectID sql.NullString
 		var clientID sql.NullString
-		if err := rows.Scan(&sess.ID, &sess.Title, &workDir, &workspaceID, &clientID, &sess.CreatedAt, &sess.UpdatedAt, &sess.AggregateVersion); err != nil {
+		if err := rows.Scan(&sess.ID, &sess.Title, &workDir, &projectID, &clientID, &sess.CreatedAt, &sess.UpdatedAt, &sess.AggregateVersion); err != nil {
 			return nil, err
 		}
 		sess.WorkDir = workDir.String
-		sess.WorkspaceID = workspaceID.String
+		sess.ProjectID = projectID.String
 		sess.ClientID = clientID.String
 		out = append(out, &sess)
 	}
@@ -1023,7 +1023,7 @@ func (s *SQLiteStore) ListSessions() ([]*Session, error) {
 // Wingman API client, newest first. Sessions with no client are excluded.
 func (s *SQLiteStore) ListSessionsByClient(clientID string) ([]*Session, error) {
 	rows, err := s.db.Query(`
-		SELECT id, title, work_dir, workspace_id, client_id, created_at, updated_at, aggregate_version FROM sessions WHERE client_id = ? ORDER BY created_at DESC
+		SELECT id, title, work_dir, project_id, client_id, created_at, updated_at, aggregate_version FROM sessions WHERE client_id = ? ORDER BY created_at DESC
 	`, clientID)
 	if err != nil {
 		return nil, err
@@ -1034,13 +1034,13 @@ func (s *SQLiteStore) ListSessionsByClient(clientID string) ([]*Session, error) 
 	for rows.Next() {
 		var sess Session
 		var workDir sql.NullString
-		var workspaceID sql.NullString
+		var projectID sql.NullString
 		var cid sql.NullString
-		if err := rows.Scan(&sess.ID, &sess.Title, &workDir, &workspaceID, &cid, &sess.CreatedAt, &sess.UpdatedAt, &sess.AggregateVersion); err != nil {
+		if err := rows.Scan(&sess.ID, &sess.Title, &workDir, &projectID, &cid, &sess.CreatedAt, &sess.UpdatedAt, &sess.AggregateVersion); err != nil {
 			return nil, err
 		}
 		sess.WorkDir = workDir.String
-		sess.WorkspaceID = workspaceID.String
+		sess.ProjectID = projectID.String
 		sess.ClientID = cid.String
 		out = append(out, &sess)
 	}
@@ -1050,11 +1050,11 @@ func (s *SQLiteStore) ListSessionsByClient(clientID string) ([]*Session, error) 
 	return out, nil
 }
 
-// ListSessionsByWorkspace returns every session linked to a workspace, newest first.
-func (s *SQLiteStore) ListSessionsByWorkspace(workspaceID string) ([]*Session, error) {
+// ListSessionsByProject returns every session linked to a project, newest first.
+func (s *SQLiteStore) ListSessionsByProject(projectID string) ([]*Session, error) {
 	rows, err := s.db.Query(`
-		SELECT id, title, work_dir, workspace_id, client_id, created_at, updated_at, aggregate_version FROM sessions WHERE workspace_id = ? ORDER BY created_at DESC
-	`, workspaceID)
+		SELECT id, title, work_dir, project_id, client_id, created_at, updated_at, aggregate_version FROM sessions WHERE project_id = ? ORDER BY created_at DESC
+	`, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -1070,7 +1070,7 @@ func (s *SQLiteStore) ListSessionsByWorkspace(workspaceID string) ([]*Session, e
 			return nil, err
 		}
 		sess.WorkDir = workDir.String
-		sess.WorkspaceID = sid.String
+		sess.ProjectID = sid.String
 		sess.ClientID = cid.String
 		out = append(out, &sess)
 	}
@@ -1090,15 +1090,15 @@ func (s *SQLiteStore) RenameSession(ctx context.Context, id, title string, expec
 }
 
 // MoveSession appends session.moved and updates its projection atomically.
-func (s *SQLiteStore) MoveSession(ctx context.Context, id, workDir, workspaceID string, expectedVersion int64) (*Session, error) {
-	event, err := NewSessionMovedEvent(id, workDir, workspaceID, Now())
+func (s *SQLiteStore) MoveSession(ctx context.Context, id, workDir, projectID string, expectedVersion int64) (*Session, error) {
+	event, err := NewSessionMovedEvent(id, workDir, projectID, Now())
 	if err != nil {
 		return nil, err
 	}
-	return s.applySessionMetadataEvent(ctx, event, expectedVersion, workspaceID)
+	return s.applySessionMetadataEvent(ctx, event, expectedVersion, projectID)
 }
 
-func (s *SQLiteStore) applySessionMetadataEvent(ctx context.Context, event AggregateEvent, expectedVersion int64, workspaceID string) (*Session, error) {
+func (s *SQLiteStore) applySessionMetadataEvent(ctx context.Context, event AggregateEvent, expectedVersion int64, projectID string) (*Session, error) {
 	tx, err := s.beginImmediate(ctx)
 	if err != nil {
 		return nil, err
@@ -1113,13 +1113,13 @@ func (s *SQLiteStore) applySessionMetadataEvent(ctx context.Context, event Aggre
 		return nil, &AggregateVersionConflict{Aggregate: event.Aggregate, Expected: expectedVersion, Actual: current.AggregateVersion}
 	}
 	event.ClientID = current.ClientID
-	if workspaceID != "" {
+	if projectID != "" {
 		var exists int
-		if err := tx.QueryRowContext(ctx, `SELECT 1 FROM workspaces WHERE id = ?`, workspaceID).Scan(&exists); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT 1 FROM projects WHERE id = ?`, projectID).Scan(&exists); err != nil {
 			if err == sql.ErrNoRows {
-				return nil, fmt.Errorf("workspace not found: %s", workspaceID)
+				return nil, fmt.Errorf("project not found: %s", projectID)
 			}
-			return nil, fmt.Errorf("verify workspace: %w", err)
+			return nil, fmt.Errorf("verify project: %w", err)
 		}
 	}
 	if event.Type == EventSessionRenamed {
@@ -1136,7 +1136,7 @@ func (s *SQLiteStore) applySessionMetadataEvent(ctx context.Context, event Aggre
 		if err := json.Unmarshal(event.Data, &data); err != nil {
 			return nil, err
 		}
-		if current.WorkDir == data.WorkDir && current.WorkspaceID == data.WorkspaceID {
+		if current.WorkDir == data.WorkDir && current.ProjectID == data.ProjectID {
 			return current, nil
 		}
 	}
@@ -1149,18 +1149,18 @@ func (s *SQLiteStore) applySessionMetadataEvent(ctx context.Context, event Aggre
 	if err != nil {
 		return nil, err
 	}
-	var workDirPtr, workspaceIDPtr *string
+	var workDirPtr, projectIDPtr *string
 	if projected.WorkDir != "" {
 		workDirPtr = &projected.WorkDir
 	}
-	if projected.WorkspaceID != "" {
-		workspaceIDPtr = &projected.WorkspaceID
+	if projected.ProjectID != "" {
+		projectIDPtr = &projected.ProjectID
 	}
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE sessions
-		SET title = ?, work_dir = ?, workspace_id = ?, updated_at = ?, aggregate_version = ?
+		SET title = ?, work_dir = ?, project_id = ?, updated_at = ?, aggregate_version = ?
 		WHERE id = ?
-	`, projected.Title, workDirPtr, workspaceIDPtr, projected.UpdatedAt, projected.AggregateVersion, projected.ID); err != nil {
+	`, projected.Title, workDirPtr, projectIDPtr, projected.UpdatedAt, projected.AggregateVersion, projected.ID); err != nil {
 		return nil, fmt.Errorf("update session projection: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -1171,11 +1171,11 @@ func (s *SQLiteStore) applySessionMetadataEvent(ctx context.Context, event Aggre
 
 func getSessionTx(ctx context.Context, tx aggregateEventTx, id string) (*Session, error) {
 	var session Session
-	var workDir, workspaceID, clientID sql.NullString
+	var workDir, projectID, clientID sql.NullString
 	err := tx.QueryRowContext(ctx, `
-		SELECT id, title, work_dir, workspace_id, client_id, created_at, updated_at, aggregate_version
+		SELECT id, title, work_dir, project_id, client_id, created_at, updated_at, aggregate_version
 		FROM sessions WHERE id = ?
-	`, id).Scan(&session.ID, &session.Title, &workDir, &workspaceID, &clientID, &session.CreatedAt, &session.UpdatedAt, &session.AggregateVersion)
+	`, id).Scan(&session.ID, &session.Title, &workDir, &projectID, &clientID, &session.CreatedAt, &session.UpdatedAt, &session.AggregateVersion)
 	if err == sql.ErrNoRows {
 		return nil, ErrSessionNotFound
 	}
@@ -1183,7 +1183,7 @@ func getSessionTx(ctx context.Context, tx aggregateEventTx, id string) (*Session
 		return nil, err
 	}
 	session.WorkDir = workDir.String
-	session.WorkspaceID = workspaceID.String
+	session.ProjectID = projectID.String
 	session.ClientID = clientID.String
 	return &session, nil
 }
@@ -2344,7 +2344,7 @@ func (s *SQLiteStore) AdmitSessionRun(ctx context.Context, run SessionRun) (Sess
 	if err != nil {
 		return SessionRunAdmission{}, err
 	}
-	run.WorkDir, run.WorkspaceID, run.ClientID = session.WorkDir, session.WorkspaceID, session.ClientID
+	run.WorkDir, run.ProjectID, run.ClientID = session.WorkDir, session.ProjectID, session.ClientID
 	hash, err := SessionRunRequestHash(run)
 	if err != nil {
 		return SessionRunAdmission{}, err
@@ -2400,9 +2400,9 @@ func (s *SQLiteStore) AdmitSessionRun(ctx context.Context, run SessionRun) (Sess
 		return SessionRunAdmission{}, err
 	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO session_runs (id, session_id, request_id, request_hash, admitted_version, work_dir, workspace_id, client_id, sequence, status, kind, message, action, input_json, agent_json, effective_instructions, instruction_sources_json, skills_json, output_schema_json, error_type, created_at, updated_at)
+		INSERT INTO session_runs (id, session_id, request_id, request_hash, admitted_version, work_dir, project_id, client_id, sequence, status, kind, message, action, input_json, agent_json, effective_instructions, instruction_sources_json, skills_json, output_schema_json, error_type, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)
-	`, run.ID, run.SessionID, run.RequestID, run.RequestHash, run.AdmittedVersion, run.WorkDir, run.WorkspaceID, run.ClientID, run.Sequence, run.Status, run.Kind, run.Message, run.Action, nullableJSON(run.InputJSON), string(agentJSON), run.EffectiveInstructions, string(instructionSourcesJSON), string(skillsJSON), nullableJSON(run.OutputSchemaJSON), now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano)); err != nil {
+	`, run.ID, run.SessionID, run.RequestID, run.RequestHash, run.AdmittedVersion, run.WorkDir, run.ProjectID, run.ClientID, run.Sequence, run.Status, run.Kind, run.Message, run.Action, nullableJSON(run.InputJSON), string(agentJSON), run.EffectiveInstructions, string(instructionSourcesJSON), string(skillsJSON), nullableJSON(run.OutputSchemaJSON), now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano)); err != nil {
 		return SessionRunAdmission{}, fmt.Errorf("insert session run: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE sessions SET aggregate_version = ? WHERE id = ?`, run.AdmittedVersion, run.SessionID); err != nil {
@@ -2760,10 +2760,10 @@ func nullableJSON(v []byte) any {
 func scanSessionRun(row rowScanner) (SessionRun, error) {
 	var run SessionRun
 	var agentJSON, effectiveInstructions string
-	var workDir, workspaceID, clientID, action, input, instructionSourcesJSON, skillsJSON, schema, errorType, errorMessage, started, completed sql.NullString
+	var workDir, projectID, clientID, action, input, instructionSourcesJSON, skillsJSON, schema, errorType, errorMessage, started, completed sql.NullString
 	var created, updated string
 	var completionJSON, completionsJSON string
-	if err := row.Scan(&run.ID, &run.SessionID, &run.RequestID, &run.RequestHash, &run.AdmittedVersion, &workDir, &workspaceID, &clientID, &run.Sequence, &run.Status, &run.Kind, &run.Message, &action, &input, &agentJSON, &effectiveInstructions, &instructionSourcesJSON, &skillsJSON, &schema, &errorType, &errorMessage, &created, &started, &completed, &updated, &run.RecoveryAttempts, &completionJSON, &completionsJSON); err != nil {
+	if err := row.Scan(&run.ID, &run.SessionID, &run.RequestID, &run.RequestHash, &run.AdmittedVersion, &workDir, &projectID, &clientID, &run.Sequence, &run.Status, &run.Kind, &run.Message, &action, &input, &agentJSON, &effectiveInstructions, &instructionSourcesJSON, &skillsJSON, &schema, &errorType, &errorMessage, &created, &started, &completed, &updated, &run.RecoveryAttempts, &completionJSON, &completionsJSON); err != nil {
 		return SessionRun{}, err
 	}
 	if err := json.Unmarshal([]byte(completionJSON), &run.Completion); err != nil {
@@ -2800,7 +2800,7 @@ func scanSessionRun(row rowScanner) (SessionRun, error) {
 		run.OutputSchemaJSON = []byte(schema.String)
 	}
 	run.ErrorType, run.ErrorMessage = errorType.String, errorMessage.String
-	run.WorkDir, run.WorkspaceID, run.ClientID = workDir.String, workspaceID.String, clientID.String
+	run.WorkDir, run.ProjectID, run.ClientID = workDir.String, projectID.String, clientID.String
 	run.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
 	run.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
 	if started.Valid {
@@ -3086,7 +3086,7 @@ const toolUseColumns = `
 
 const sessionRunColumns = `
 	id, session_id, request_id, request_hash, admitted_version,
-	work_dir, workspace_id, client_id, sequence, status, kind, message, action, input_json, agent_json,
+	work_dir, project_id, client_id, sequence, status, kind, message, action, input_json, agent_json,
 	effective_instructions, instruction_sources_json, skills_json, output_schema_json, error_type, error_message, created_at, started_at, completed_at, updated_at, recovery_attempts, completion_json, completions_json`
 
 // SessionRunRequestHash returns the canonical hash for an admission request.
@@ -3114,9 +3114,9 @@ func SessionRunRequestHash(run SessionRun) (string, error) {
 		OutputSchema any               `json:"output_schema"`
 		ClientID     string            `json:"client_id"`
 		WorkDir      string            `json:"work_dir"`
-		WorkspaceID  string            `json:"workspace_id"`
+		ProjectID    string            `json:"project_id"`
 		Completion   CompletionOptions `json:"completion"`
-	}{run.Kind, run.Message, run.Action, input, agent, schema, run.ClientID, run.WorkDir, run.WorkspaceID, run.Completion})
+	}{run.Kind, run.Message, run.Action, input, agent, schema, run.ClientID, run.WorkDir, run.ProjectID, run.Completion})
 	if err != nil {
 		return "", fmt.Errorf("marshal run request: %w", err)
 	}

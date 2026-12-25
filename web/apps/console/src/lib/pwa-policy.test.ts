@@ -3,9 +3,9 @@ import { restorableRoute } from "./pwa-policy";
 
 const origin = "https://wingman.example";
 
-test("restored routes retain workspace selection but exclude credentials and unrelated URLs", () => {
-  expect(restorableRoute("/console/sessions/new?workspace=ws_1&token=secret", origin)).toBe(
-    "/console/sessions/new?workspace=ws_1",
+test("restored routes retain project selection but exclude credentials and unrelated URLs", () => {
+  expect(restorableRoute("/console/sessions/new?project=ws_1&token=secret", origin)).toBe(
+    "/console/sessions/new?project=ws_1",
   );
   for (const value of [
     "https://other.example/console/sessions",

@@ -408,12 +408,12 @@ func (s *Server) setupRoutes() {
 	s.registerJSON(http.MethodPost, "/clients", "createClient", "Register an API client", api.CreateClientRequest{}, http.StatusCreated, api.CreateClientResponse{}, s.handleCreateClient)
 	s.registerJSON(http.MethodGet, "/clients/{id}", "getClient", "Get an API client", nil, http.StatusOK, api.Client{}, s.handleGetClient)
 
-	s.registerJSON(http.MethodGet, "/workspaces", "listWorkspaces", "List Workspaces", nil, http.StatusOK, []api.Workspace{}, s.handleListWorkspaces)
-	s.registerJSON(http.MethodPost, "/workspaces", "createWorkspace", "Create a Workspace", api.CreateWorkspaceRequest{}, http.StatusCreated, api.Workspace{}, s.handleCreateWorkspace)
-	s.registerJSON(http.MethodGet, "/workspaces/{id}", "getWorkspace", "Get a Workspace", nil, http.StatusOK, api.Workspace{}, s.handleGetWorkspace)
-	s.registerJSON(http.MethodPut, "/workspaces/{id}", "updateWorkspace", "Update a Workspace", api.UpdateWorkspaceRequest{}, http.StatusOK, api.Workspace{}, s.handleUpdateWorkspace)
-	s.registerJSON(http.MethodDelete, "/workspaces/{id}", "deleteWorkspace", "Delete a Workspace", nil, http.StatusOK, api.StatusResponse{}, s.handleDeleteWorkspace)
-	s.registerJSON(http.MethodGet, "/workspaces/{id}/sessions", "listWorkspaceSessions", "List Workspace sessions", nil, http.StatusOK, []api.Session{}, s.handleListWorkspaceSessions)
+	s.registerJSON(http.MethodGet, "/projects", "listProjects", "List Projects", nil, http.StatusOK, []api.Project{}, s.handleListProjects)
+	s.registerJSON(http.MethodPost, "/projects", "createProject", "Create a Project", api.CreateProjectRequest{}, http.StatusCreated, api.Project{}, s.handleCreateProject)
+	s.registerJSON(http.MethodGet, "/projects/{id}", "getProject", "Get a Project", nil, http.StatusOK, api.Project{}, s.handleGetProject)
+	s.registerJSON(http.MethodPut, "/projects/{id}", "updateProject", "Update a Project", api.UpdateProjectRequest{}, http.StatusOK, api.Project{}, s.handleUpdateProject)
+	s.registerJSON(http.MethodDelete, "/projects/{id}", "deleteProject", "Delete a Project", nil, http.StatusOK, api.StatusResponse{}, s.handleDeleteProject)
+	s.registerJSON(http.MethodGet, "/projects/{id}/sessions", "listProjectSessions", "List Project sessions", nil, http.StatusOK, []api.Session{}, s.handleListProjectSessions)
 	s.registerJSONWithParameters(http.MethodGet, "/filesystem/directories", "listDirectories", "List filesystem directories", nil, http.StatusOK, directoryListing{}, []*huma.Param{queryParameter("path", huma.TypeString, "Directory to list")}, s.handleListDirectories)
 
 	s.registerJSON(http.MethodPost, "/sessions", "createSession", "Create a session", api.CreateSessionRequest{}, http.StatusCreated, api.Session{}, s.handleCreateSession)

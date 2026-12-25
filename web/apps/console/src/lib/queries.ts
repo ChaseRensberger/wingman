@@ -9,7 +9,7 @@ import type {
   ProviderModel,
   SessionSummary,
   ToolsResponse,
-  Workspace,
+  Project,
 } from "@/lib/types";
 
 export const queryKeys = {
@@ -20,7 +20,7 @@ export const queryKeys = {
   providerModels: (id: string) => ["providers", id, "models"] as const,
   sessions: ["sessions"] as const,
   tools: ["tools"] as const,
-  workspaces: ["workspaces"] as const,
+  projects: ["projects"] as const,
 };
 
 export const agentsQuery = queryOptions({
@@ -75,7 +75,7 @@ export const toolsQuery = queryOptions({
   },
 });
 
-export const workspacesQuery = queryOptions({
-  queryKey: queryKeys.workspaces,
-  queryFn: () => client.workspaces.list() as Promise<Workspace[]>,
+export const projectsQuery = queryOptions({
+  queryKey: queryKeys.projects,
+  queryFn: () => client.projects.list() as Promise<Project[]>,
 });

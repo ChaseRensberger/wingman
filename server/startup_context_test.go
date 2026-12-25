@@ -28,7 +28,7 @@ func TestStartupContextRecordedForAllAgents(t *testing.T) {
 	}))
 	defer upstream.Close()
 	// Keep the supplied and resolved paths distinct on every platform, as on macOS.
-	work := filepath.Join(t.TempDir(), "workspace")
+	work := filepath.Join(t.TempDir(), "project")
 	if err := os.Symlink(t.TempDir(), work); err != nil {
 		t.Fatal(err)
 	}

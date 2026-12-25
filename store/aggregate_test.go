@@ -512,8 +512,8 @@ func TestSQLiteSessionMetadataNoOpAndRollback(t *testing.T) {
 	if unchanged.AggregateVersion != 1 {
 		t.Fatalf("no-op version = %d, want 1", unchanged.AggregateVersion)
 	}
-	if _, err := data.MoveSession(context.Background(), session.ID, "/missing", "wsp_missing", 1); err == nil {
-		t.Fatal("MoveSession succeeded with missing workspace")
+	if _, err := data.MoveSession(context.Background(), session.ID, "/missing", "prj_missing", 1); err == nil {
+		t.Fatal("MoveSession succeeded with missing project")
 	}
 	events, err := data.ListAggregateEvents(context.Background(), AggregateRef{Type: AggregateSession, ID: session.ID}, 0, 100)
 	if err != nil {

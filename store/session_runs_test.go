@@ -200,7 +200,7 @@ func TestSessionRunTransitionEventRollbackAndRace(t *testing.T) {
 
 func TestAdmitSessionRunIsAtomicAndIdempotent(t *testing.T) {
 	data := newTestSQLiteStore(t)
-	session := &Session{ID: "ses_admit", WorkDir: "/workspace"}
+	session := &Session{ID: "ses_admit", WorkDir: "/project"}
 	if err := data.CreateSession(session); err != nil {
 		t.Fatal(err)
 	}

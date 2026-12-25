@@ -74,13 +74,13 @@ type AggregateEvent struct {
 }
 
 type sessionCreatedData struct {
-	ID          string `json:"id"`
-	Title       string `json:"title,omitempty"`
-	WorkDir     string `json:"work_dir,omitempty"`
-	WorkspaceID string `json:"workspace_id,omitempty"`
-	ClientID    string `json:"client_id,omitempty"`
-	CreatedAt   string `json:"created_at"`
-	UpdatedAt   string `json:"updated_at"`
+	ID        string `json:"id"`
+	Title     string `json:"title,omitempty"`
+	WorkDir   string `json:"work_dir,omitempty"`
+	ProjectID string `json:"project_id,omitempty"`
+	ClientID  string `json:"client_id,omitempty"`
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
 }
 
 type sessionRenamedData struct {
@@ -89,9 +89,9 @@ type sessionRenamedData struct {
 }
 
 type sessionMovedData struct {
-	WorkDir     string `json:"work_dir,omitempty"`
-	WorkspaceID string `json:"workspace_id,omitempty"`
-	UpdatedAt   string `json:"updated_at"`
+	WorkDir   string `json:"work_dir,omitempty"`
+	ProjectID string `json:"project_id,omitempty"`
+	UpdatedAt string `json:"updated_at"`
 }
 
 type sessionRunAdmittedData struct {
@@ -594,13 +594,13 @@ func unmarshalSessionRun(data json.RawMessage) (SessionRun, error) {
 // NewSessionCreatedEvent creates the initial fact for a session aggregate.
 func NewSessionCreatedEvent(session Session) (AggregateEvent, error) {
 	data, err := json.Marshal(sessionCreatedData{
-		ID:          session.ID,
-		Title:       session.Title,
-		WorkDir:     session.WorkDir,
-		WorkspaceID: session.WorkspaceID,
-		ClientID:    session.ClientID,
-		CreatedAt:   session.CreatedAt,
-		UpdatedAt:   session.UpdatedAt,
+		ID:        session.ID,
+		Title:     session.Title,
+		WorkDir:   session.WorkDir,
+		ProjectID: session.ProjectID,
+		ClientID:  session.ClientID,
+		CreatedAt: session.CreatedAt,
+		UpdatedAt: session.UpdatedAt,
 	})
 	if err != nil {
 		return AggregateEvent{}, fmt.Errorf("marshal session.created: %w", err)
@@ -641,8 +641,8 @@ func NewSessionRenamedEvent(sessionID, title, updatedAt string) (AggregateEvent,
 }
 
 // NewSessionMovedEvent records a session execution-location change.
-func NewSessionMovedEvent(sessionID, workDir, workspaceID, updatedAt string) (AggregateEvent, error) {
-	data, err := json.Marshal(sessionMovedData{WorkDir: workDir, WorkspaceID: workspaceID, UpdatedAt: updatedAt})
+func NewSessionMovedEvent(sessionID, workDir, projectID, updatedAt string) (AggregateEvent, error) {
+	data, err := json.Marshal(sessionMovedData{WorkDir: workDir, ProjectID: projectID, UpdatedAt: updatedAt})
 	if err != nil {
 		return AggregateEvent{}, fmt.Errorf("marshal session.moved: %w", err)
 	}
@@ -1066,7 +1066,7 @@ func projectSessionEvent(session *Session, event AggregateEvent) (*Session, erro
 			ID:               data.ID,
 			Title:            data.Title,
 			WorkDir:          data.WorkDir,
-			WorkspaceID:      data.WorkspaceID,
+			ProjectID:        data.ProjectID,
 			ClientID:         data.ClientID,
 			CreatedAt:        data.CreatedAt,
 			UpdatedAt:        data.UpdatedAt,
@@ -1095,7 +1095,7 @@ func projectSessionEvent(session *Session, event AggregateEvent) (*Session, erro
 		}
 		projected := *session
 		projected.WorkDir = data.WorkDir
-		projected.WorkspaceID = data.WorkspaceID
+		projected.ProjectID = data.ProjectID
 		projected.UpdatedAt = data.UpdatedAt
 		projected.AggregateVersion = event.Version
 		return &projected, nil

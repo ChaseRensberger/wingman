@@ -49,24 +49,24 @@ func apiClients(values []*store.Client) []api.Client {
 	return result
 }
 
-func apiWorkspace(value *store.Workspace) api.Workspace {
-	return api.Workspace{
+func apiProject(value *store.Project) api.Project {
+	return api.Project{
 		ID: value.ID, Name: value.Name, Path: value.Path, ClientID: value.ClientID,
 		CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt,
 	}
 }
 
-func apiWorkspaces(values []*store.Workspace) []api.Workspace {
-	result := make([]api.Workspace, len(values))
+func apiProjects(values []*store.Project) []api.Project {
+	result := make([]api.Project, len(values))
 	for i, value := range values {
-		result[i] = apiWorkspace(value)
+		result[i] = apiProject(value)
 	}
 	return result
 }
 
 func apiSession(value *store.Session) api.Session {
 	return api.Session{
-		ID: value.ID, Title: value.Title, WorkDir: value.WorkDir, WorkspaceID: value.WorkspaceID,
+		ID: value.ID, Title: value.Title, WorkDir: value.WorkDir, ProjectID: value.ProjectID,
 		ClientID: value.ClientID, CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt,
 		Version: value.AggregateVersion,
 	}
@@ -133,7 +133,7 @@ func apiSessionRun(value store.SessionRun) api.SessionRun {
 	return api.SessionRun{
 		Completion: api.CompletionOptions{Remote: value.Completion.Remote, MaxContinuations: value.Completion.MaxContinuations}, Completions: completions,
 		ID: value.ID, SessionID: value.SessionID, RequestID: value.RequestID,
-		AdmittedVersion: value.AdmittedVersion, WorkDir: value.WorkDir, WorkspaceID: value.WorkspaceID,
+		AdmittedVersion: value.AdmittedVersion, WorkDir: value.WorkDir, ProjectID: value.ProjectID,
 		ClientID: value.ClientID, Sequence: value.Sequence, Status: value.Status, Kind: value.Kind, Message: value.Message, Action: value.Action, Input: value.InputJSON,
 		Agent: apiAgent(&value.Agent), ErrorType: value.ErrorType, ErrorMessage: value.ErrorMessage,
 		EffectiveInstructions: value.EffectiveInstructions, InstructionSources: sources,

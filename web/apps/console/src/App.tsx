@@ -20,7 +20,7 @@ import { ListIcon } from "@phosphor-icons/react";
 import { CommandPalette } from "@/components/command-palette";
 import { DaemonConnectionBanner } from "@/components/daemon-connection";
 import { useDaemonConnection } from "@/components/daemon-connection-context";
-import { navItems, sessionsWorkspace } from "@/lib/navigation";
+import { navItems, sessionsProject } from "@/lib/navigation";
 import { client as wingman } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import { PwaLifecycle } from "@/components/pwa";
@@ -72,14 +72,14 @@ function NavLink({
   label,
   className,
   onNavigate,
-  workspace,
+  project,
 }: {
   to: string;
   icon: React.ComponentType<{ size?: number; className?: string }>;
   label: string;
   className?: string;
   onNavigate?: () => void;
-  workspace?: string;
+  project?: string;
 }) {
   const { location } = useRouterState();
   const isActive = location.pathname === to || location.pathname.startsWith(to + "/");
@@ -87,7 +87,7 @@ function NavLink({
   return (
     <NavigationMenuItem>
       <NavigationMenuLink
-        render={<Link to={to} search={to === "/sessions" ? { workspace } : {}} />}
+        render={<Link to={to} search={to === "/sessions" ? { project } : {}} />}
         active={isActive}
         className={cn(
           "inline-flex min-h-9 items-center gap-1.5 rounded-sm px-2.5 text-sm font-medium hover:bg-accent hover:text-accent-foreground pointer-coarse:min-h-11",
@@ -106,11 +106,11 @@ function NavLink({
 export default function App() {
   const { location } = useRouterState();
   const [navigationOpen, setNavigationOpen] = useState(false);
-  const [lastWorkspace, setLastWorkspace] = useState<string>();
-  const workspace = sessionsWorkspace(location.pathname, location.search.workspace, lastWorkspace);
+  const [lastProject, setLastProject] = useState<string>();
+  const project = sessionsProject(location.pathname, location.search.project, lastProject);
   useEffect(() => {
-    setLastWorkspace(workspace);
-  }, [workspace]);
+    setLastProject(project);
+  }, [project]);
   const { revision, hasConnected } = useDaemonConnection();
   const client = useCurrentClient(hasConnected, revision);
   const isSessionDetail = /^\/sessions\/[^/]+$/.test(location.pathname);
@@ -123,7 +123,7 @@ export default function App() {
       )}
     >
       <PwaLifecycle />
-      <CommandPalette workspace={workspace} />
+      <CommandPalette project={project} />
       <DaemonConnectionBanner />
       {!isSessionDetail && (
         <>
@@ -151,7 +151,7 @@ export default function App() {
                         <NavLink
                           key={item.to}
                           {...item}
-                          workspace={workspace}
+                          project={project}
                           className="w-full justify-start text-sm"
                           onNavigate={() => setNavigationOpen(false)}
                         />
@@ -171,7 +171,7 @@ export default function App() {
                 <NavigationMenu aria-label="Console">
                   <NavigationMenuList>
                     {navItems.map((item) => (
-                      <NavLink key={item.to} {...item} workspace={workspace} />
+                      <NavLink key={item.to} {...item} project={project} />
                     ))}
                   </NavigationMenuList>
                 </NavigationMenu>

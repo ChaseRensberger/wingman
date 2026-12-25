@@ -102,7 +102,7 @@ export default defineConfig({
       "/clients": daemonProxy(),
       "/logs": daemonProxy(),
       "/mcp": daemonProxy(),
-      "/workspaces": daemonProxy(),
+      "/projects": daemonProxy(),
       "/filesystem": daemonProxy(),
       "/sessions": daemonProxy(),
       "/tools": daemonProxy(),

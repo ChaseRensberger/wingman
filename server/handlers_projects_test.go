@@ -13,10 +13,10 @@ import (
 	"github.com/chaserensberger/wingman/store/memory"
 )
 
-func TestCreateWorkspaceDerivesNameFromDirectory(t *testing.T) {
+func TestCreateProjectDerivesNameFromDirectory(t *testing.T) {
 	dir := t.TempDir()
 	server := New(Config{Store: memory.NewStore()})
-	request := httptest.NewRequest(http.MethodPost, "/workspaces", strings.NewReader(`{"path":"`+dir+`"}`))
+	request := httptest.NewRequest(http.MethodPost, "/projects", strings.NewReader(`{"path":"`+dir+`"}`))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	server.router.ServeHTTP(response, request)
@@ -24,22 +24,22 @@ func TestCreateWorkspaceDerivesNameFromDirectory(t *testing.T) {
 	if response.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want %d: %s", response.Code, http.StatusCreated, response.Body.String())
 	}
-	var workspace store.Workspace
-	if err := json.NewDecoder(response.Body).Decode(&workspace); err != nil {
+	var project store.Project
+	if err := json.NewDecoder(response.Body).Decode(&project); err != nil {
 		t.Fatal(err)
 	}
-	if workspace.Name != filepath.Base(dir) || workspace.Path != dir {
-		t.Fatalf("workspace = %#v, want name and path derived from %q", workspace, dir)
+	if project.Name != filepath.Base(dir) || project.Path != dir {
+		t.Fatalf("project = %#v, want name and path derived from %q", project, dir)
 	}
 }
 
-func TestCreateWorkspaceExpandsHomeDirectory(t *testing.T) {
+func TestCreateProjectExpandsHomeDirectory(t *testing.T) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		t.Fatal(err)
 	}
 	server := New(Config{Store: memory.NewStore()})
-	request := httptest.NewRequest(http.MethodPost, "/workspaces", strings.NewReader(`{"path":"~"}`))
+	request := httptest.NewRequest(http.MethodPost, "/projects", strings.NewReader(`{"path":"~"}`))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	server.router.ServeHTTP(response, request)
@@ -47,12 +47,12 @@ func TestCreateWorkspaceExpandsHomeDirectory(t *testing.T) {
 	if response.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want %d: %s", response.Code, http.StatusCreated, response.Body.String())
 	}
-	var workspace store.Workspace
-	if err := json.NewDecoder(response.Body).Decode(&workspace); err != nil {
+	var project store.Project
+	if err := json.NewDecoder(response.Body).Decode(&project); err != nil {
 		t.Fatal(err)
 	}
-	if workspace.Path != home {
-		t.Fatalf("workspace path = %q, want %q", workspace.Path, home)
+	if project.Path != home {
+		t.Fatalf("project path = %q, want %q", project.Path, home)
 	}
 }
 

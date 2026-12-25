@@ -92,7 +92,7 @@ function ClientManagement() {
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          Named clients organize sessions and workspaces. They do not control access to Wingman.
+          Named clients organize sessions and projects. They do not control access to Wingman.
         </p>
         <>
           <div className="flex flex-wrap gap-2">

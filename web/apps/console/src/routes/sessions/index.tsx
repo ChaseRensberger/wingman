@@ -63,16 +63,16 @@ import {
 import { Spinner } from "@wingman/core/components/core/spinner";
 import { client, moveSession, purgeSession, renameSession } from "@/lib/client";
 import { showErrorToast } from "@/lib/toast";
-import type { SessionSummary, Workspace } from "@/lib/types";
+import type { SessionSummary, Project } from "@/lib/types";
 import type { DirectoryListing } from "@/lib/types";
-import { cn, timeAgo, workspaceColor } from "@/lib/utils";
-import { queryKeys, sessionsQuery, workspacesQuery } from "@/lib/queries";
+import { cn, timeAgo, projectColor } from "@/lib/utils";
+import { queryKeys, sessionsQuery, projectsQuery } from "@/lib/queries";
 
 type SessionsSearch = {
-  workspace?: string;
+  project?: string;
 };
 
-const workspaceFormSchema = z.object({
+const projectFormSchema = z.object({
   name: z.string().trim().min(1, "Name is required."),
   path: z.string(),
 });
@@ -83,11 +83,11 @@ const sessionFormSchema = z.object({
 });
 
 const emptySessions: SessionSummary[] = [];
-const emptyWorkspaces: Workspace[] = [];
+const emptyProjects: Project[] = [];
 
 export const Route = createFileRoute("/sessions/")({
   validateSearch: (search: Record<string, unknown>): SessionsSearch => ({
-    workspace: typeof search.workspace === "string" ? search.workspace : undefined,
+    project: typeof search.project === "string" ? search.project : undefined,
   }),
   component: SessionsPage,
 });
@@ -100,27 +100,27 @@ function displayPath(path: string) {
 
 function SessionsPage() {
   const navigate = useNavigate();
-  const { workspace: workspaceFilter } = Route.useSearch();
+  const { project: projectFilter } = Route.useSearch();
   const queryClient = useQueryClient();
-  const workspacesResult = useQuery(workspacesQuery);
+  const projectsResult = useQuery(projectsQuery);
   const sessionsResult = useQuery({ ...sessionsQuery, refetchInterval: 2_000 });
-  const workspaces = workspacesResult.data ?? emptyWorkspaces;
+  const projects = projectsResult.data ?? emptyProjects;
   const sessions = sessionsResult.data ?? emptySessions;
-  const loading = workspacesResult.isPending || sessionsResult.isPending;
+  const loading = projectsResult.isPending || sessionsResult.isPending;
   const [search, setSearch] = useState("");
 
-  const [workspaceMenuFilter, setWorkspaceMenuFilter] = useState("");
-  const [workspaceDialogOpen, setWorkspaceDialogOpen] = useState(false);
-  const [editingWorkspace, setEditingWorkspace] = useState<Workspace | null>(null);
+  const [projectMenuFilter, setProjectMenuFilter] = useState("");
+  const [projectDialogOpen, setProjectDialogOpen] = useState(false);
+  const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [directoryPickerOpen, setDirectoryPickerOpen] = useState(false);
   const [directoryListing, setDirectoryListing] = useState<DirectoryListing | null>(null);
   const [directoryPickerPath, setDirectoryPickerPath] = useState("");
   const [directoryFilter, setDirectoryFilter] = useState("");
   const [directoryPickerError, setDirectoryPickerError] = useState("");
   const [loadingDirectories, setLoadingDirectories] = useState(false);
-  const [savingWorkspace, setSavingWorkspace] = useState(false);
-  const [deleteWorkspace, setDeleteWorkspace] = useState<Workspace | null>(null);
-  const [deletingWorkspaceId, setDeletingWorkspaceId] = useState("");
+  const [savingProject, setSavingProject] = useState(false);
+  const [deleteProject, setDeleteProject] = useState<Project | null>(null);
+  const [deletingProjectId, setDeletingProjectId] = useState("");
 
   const [editingSession, setEditingSession] = useState<SessionSummary | null>(null);
   const [savingSession, setSavingSession] = useState(false);
@@ -128,33 +128,33 @@ function SessionsPage() {
   const [deletingSessionId, setDeletingSessionId] = useState("");
 
   useEffect(() => {
-    const error = workspacesResult.error ?? sessionsResult.error;
+    const error = projectsResult.error ?? sessionsResult.error;
     if (error) showErrorToast(error);
-  }, [sessionsResult.error, workspacesResult.error]);
+  }, [sessionsResult.error, projectsResult.error]);
 
-  const workspaceForm = useForm({
+  const projectForm = useForm({
     defaultValues: { name: "", path: "" },
     validators: {
-      onBlur: workspaceFormSchema,
-      onSubmit: workspaceFormSchema,
+      onBlur: projectFormSchema,
+      onSubmit: projectFormSchema,
     },
     onSubmit: async ({ value }) => {
-      setSavingWorkspace(true);
+      setSavingProject(true);
       try {
         const payload = { name: value.name.trim(), path: value.path.trim() };
-        let saved: Workspace;
-        if (editingWorkspace) {
-          saved = (await client.workspaces.update(editingWorkspace.id, payload)) as Workspace;
+        let saved: Project;
+        if (editingProject) {
+          saved = (await client.projects.update(editingProject.id, payload)) as Project;
         } else {
-          saved = (await client.workspaces.create(payload)) as Workspace;
-          setWorkspaceFilter(saved.id);
+          saved = (await client.projects.create(payload)) as Project;
+          setProjectFilter(saved.id);
         }
         await refreshData();
-        setWorkspaceDialogOpen(false);
+        setProjectDialogOpen(false);
       } catch (err) {
         showErrorToast(err);
       } finally {
-        setSavingWorkspace(false);
+        setSavingProject(false);
       }
     },
   });
@@ -186,71 +186,69 @@ function SessionsPage() {
     },
   });
 
-  const workspacesById = useMemo(
-    () => new Map(workspaces.map((workspace) => [workspace.id, workspace])),
-    [workspaces],
+  const projectsById = useMemo(
+    () => new Map(projects.map((project) => [project.id, project])),
+    [projects],
   );
-  const selectedWorkspace =
-    workspaceFilter && workspaceFilter !== "none"
-      ? (workspacesById.get(workspaceFilter) ?? null)
-      : null;
-  const workspaceCounts = useMemo(() => {
+  const selectedProject =
+    projectFilter && projectFilter !== "none" ? (projectsById.get(projectFilter) ?? null) : null;
+  const projectCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const session of sessions) {
-      if (session.workspace_id)
-        counts.set(session.workspace_id, (counts.get(session.workspace_id) ?? 0) + 1);
+      if (session.project_id)
+        counts.set(session.project_id, (counts.get(session.project_id) ?? 0) + 1);
     }
     return counts;
   }, [sessions]);
-  const noWorkspaceCount = sessions.filter((session) => !session.workspace_id).length;
+  const noProjectCount = sessions.filter((session) => !session.project_id).length;
 
-  const filteredWorkspaces = workspaces.filter((workspace) => {
-    const haystack = `${workspace.name} ${workspace.path}`.toLowerCase();
-    return haystack.includes(workspaceMenuFilter.toLowerCase());
+  const filteredProjects = projects.filter((project) => {
+    const haystack = `${project.name} ${project.path}`.toLowerCase();
+    return haystack.includes(projectMenuFilter.toLowerCase());
   });
   const filteredSessions = sessions
     .filter((session) => {
-      if (workspaceFilter === "none") return !session.workspace_id;
-      if (workspaceFilter) return session.workspace_id === workspaceFilter;
+      if (projectFilter === "none") return !session.project_id;
+      if (projectFilter) return session.project_id === projectFilter;
       return true;
     })
     .filter((session) => {
-      const workspace = session.workspace_id ? workspacesById.get(session.workspace_id) : null;
+      const project = session.project_id ? projectsById.get(session.project_id) : null;
       const haystack =
-        `${session.title || ""} ${session.id} ${session.work_dir || ""} ${workspace?.name || ""}`.toLowerCase();
+        `${session.title || ""} ${session.id} ${session.work_dir || ""} ${project?.name || ""}`.toLowerCase();
       return haystack.includes(search.toLowerCase());
     })
     .sort((a, b) => (b.updated_at || b.created_at).localeCompare(a.updated_at || a.created_at));
 
   async function refreshData() {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: queryKeys.workspaces }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.projects }),
       queryClient.invalidateQueries({ queryKey: queryKeys.sessions }),
     ]);
   }
 
-  function setWorkspaceFilter(workspace?: string) {
-    navigate({ to: "/sessions", search: workspace ? { workspace } : {} });
+  function setProjectFilter(project?: string) {
+    navigate({ to: "/sessions", search: project ? { project } : {} });
   }
 
   function handleCreate() {
     navigate({
       to: "/sessions/$sessionId",
       params: { sessionId: "new" },
-      search: selectedWorkspace ? { workspace: selectedWorkspace.id } : {},
+      search: selectedProject ? { project: selectedProject.id } : {},
     });
   }
 
-  function openCreateWorkspace() {
-    setEditingWorkspace(null);
-    workspaceForm.reset();
-    setWorkspaceDialogOpen(true);
+  function openCreateProject() {
+    setEditingProject(null);
+    projectForm.reset();
+    setProjectDialogOpen(true);
   }
 
-  function openEditWorkspace(workspace: Workspace) {
-    setEditingWorkspace(workspace);
-    workspaceForm.reset({ name: workspace.name, path: workspace.path });
-    setWorkspaceDialogOpen(true);
+  function openEditProject(project: Project) {
+    setEditingProject(project);
+    projectForm.reset({ name: project.name, path: project.path });
+    setProjectDialogOpen(true);
   }
 
   function openEditSession(session: SessionSummary) {
@@ -277,22 +275,22 @@ function SessionsPage() {
   function openDirectoryPicker() {
     setDirectoryFilter("");
     setDirectoryPickerOpen(true);
-    void loadDirectories(workspaceForm.state.values.path || "~");
+    void loadDirectories(projectForm.state.values.path || "~");
   }
 
-  async function handleDeleteWorkspace() {
-    if (!deleteWorkspace) return;
-    setDeletingWorkspaceId(deleteWorkspace.id);
+  async function handleDeleteProject() {
+    if (!deleteProject) return;
+    setDeletingProjectId(deleteProject.id);
     try {
-      await client.workspaces.delete(deleteWorkspace.id);
-      if (workspaceFilter === deleteWorkspace.id) setWorkspaceFilter();
+      await client.projects.delete(deleteProject.id);
+      if (projectFilter === deleteProject.id) setProjectFilter();
       await refreshData();
-      setDeleteWorkspace(null);
-      setWorkspaceDialogOpen(false);
+      setDeleteProject(null);
+      setProjectDialogOpen(false);
     } catch (err) {
       showErrorToast(err);
     } finally {
-      setDeletingWorkspaceId("");
+      setDeletingProjectId("");
     }
   }
 
@@ -312,8 +310,8 @@ function SessionsPage() {
     }
   }
 
-  const selectedWorkspaceColor = selectedWorkspace
-    ? workspaceColor(selectedWorkspace.id)
+  const selectedProjectColor = selectedProject
+    ? projectColor(selectedProject.id)
     : "bg-muted-foreground";
   const visibleDirectories =
     directoryListing?.entries.filter((entry) =>
@@ -346,13 +344,13 @@ function SessionsPage() {
                     }
                   >
                     <FolderIcon />
-                    <span className="hidden sm:inline">Workspace</span>
-                    {selectedWorkspace ? (
+                    <span className="hidden sm:inline">Project</span>
+                    {selectedProject ? (
                       <span className="flex min-w-0 items-center gap-2 text-foreground">
-                        <span className={cn("size-2 rounded-sm", selectedWorkspaceColor)} />
-                        <span className="truncate">{selectedWorkspace.name}</span>
+                        <span className={cn("size-2 rounded-sm", selectedProjectColor)} />
+                        <span className="truncate">{selectedProject.name}</span>
                       </span>
-                    ) : workspaceFilter === "none" ? (
+                    ) : projectFilter === "none" ? (
                       <span className="normal-case tracking-normal text-foreground">None</span>
                     ) : (
                       <span className="normal-case tracking-normal text-foreground">All</span>
@@ -361,14 +359,14 @@ function SessionsPage() {
                   <DropdownMenuContent className="w-80 max-w-[calc(100vw-2rem)] p-2" align="start">
                     <Input
                       className="mb-2 h-9"
-                      aria-label="Filter workspaces"
-                      placeholder="Filter workspaces..."
-                      value={workspaceMenuFilter}
-                      onChange={(e) => setWorkspaceMenuFilter(e.target.value)}
+                      aria-label="Filter projects"
+                      placeholder="Filter projects..."
+                      value={projectMenuFilter}
+                      onChange={(e) => setProjectMenuFilter(e.target.value)}
                     />
                     <DropdownMenuItem
                       className="min-h-9 justify-between"
-                      onClick={() => setWorkspaceFilter()}
+                      onClick={() => setProjectFilter()}
                     >
                       <span className="flex items-center gap-2">
                         <span className="size-2 rounded-sm bg-muted-foreground" />
@@ -376,43 +374,43 @@ function SessionsPage() {
                       </span>
                       <span className="flex items-center gap-2 text-muted-foreground">
                         <span>{sessions.length}</span>
-                        {!workspaceFilter && <CheckIcon className="size-4 text-link" />}
+                        {!projectFilter && <CheckIcon className="size-4 text-link" />}
                       </span>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       className="min-h-9 justify-between"
-                      onClick={() => setWorkspaceFilter("none")}
+                      onClick={() => setProjectFilter("none")}
                     >
                       <span className="flex items-center gap-2 italic text-muted-foreground">
                         <span className="size-2 rounded-sm border border-dashed" />
-                        No workspace
+                        No project
                       </span>
                       <span className="flex items-center gap-2 text-muted-foreground">
-                        <span>{noWorkspaceCount}</span>
-                        {workspaceFilter === "none" && <CheckIcon className="size-4 text-link" />}
+                        <span>{noProjectCount}</span>
+                        {projectFilter === "none" && <CheckIcon className="size-4 text-link" />}
                       </span>
                     </DropdownMenuItem>
-                    {filteredWorkspaces.length > 0 && <DropdownMenuSeparator />}
-                    {filteredWorkspaces.map((workspace) => {
-                      const color = workspaceColor(workspace.id);
+                    {filteredProjects.length > 0 && <DropdownMenuSeparator />}
+                    {filteredProjects.map((project) => {
+                      const color = projectColor(project.id);
                       return (
                         <DropdownMenuItem
-                          key={workspace.id}
+                          key={project.id}
                           className="min-h-9 justify-between"
-                          onClick={() => setWorkspaceFilter(workspace.id)}
+                          onClick={() => setProjectFilter(project.id)}
                         >
                           <span className="flex min-w-0 items-center gap-2">
                             <span className={cn("size-2 rounded-sm", color)} />
-                            <span className="truncate">{workspace.name}</span>
-                            {!workspace.path && (
+                            <span className="truncate">{project.name}</span>
+                            {!project.path && (
                               <span className="text-xs italic text-muted-foreground">
                                 no directory
                               </span>
                             )}
                           </span>
                           <span className="flex items-center gap-2 text-muted-foreground">
-                            <span>{workspaceCounts.get(workspace.id) ?? 0}</span>
-                            {workspaceFilter === workspace.id && (
+                            <span>{projectCounts.get(project.id) ?? 0}</span>
+                            {projectFilter === project.id && (
                               <CheckIcon className="size-4 text-link" />
                             )}
                           </span>
@@ -422,19 +420,19 @@ function SessionsPage() {
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       className="min-h-9 text-muted-foreground"
-                      onClick={openCreateWorkspace}
+                      onClick={openCreateProject}
                     >
                       <PlusIcon className="size-4" />
-                      New workspace
+                      New project
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                {selectedWorkspace && (
+                {selectedProject && (
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    onClick={() => setWorkspaceFilter()}
-                    aria-label="Clear workspace filter"
+                    onClick={() => setProjectFilter()}
+                    aria-label="Clear project filter"
                   >
                     <XIcon className="size-4" />
                   </Button>
@@ -459,22 +457,18 @@ function SessionsPage() {
             </div>
           </div>
 
-          {selectedWorkspace && (
+          {selectedProject && (
             <Card size="sm" className="flex-row gap-3 px-4 py-3 sm:items-center sm:justify-between">
               <div className="min-w-0 font-mono text-sm">
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className={cn("size-2 rounded-sm", selectedWorkspaceColor)} />
-                  <span className="font-semibold">{selectedWorkspace.name}</span>
+                  <span className={cn("size-2 rounded-sm", selectedProjectColor)} />
+                  <span className="font-semibold">{selectedProject.name}</span>
                   <span className="truncate text-muted-foreground">
-                    {displayPath(selectedWorkspace.path)}
+                    {displayPath(selectedProject.path)}
                   </span>
                 </div>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => openEditWorkspace(selectedWorkspace)}
-              >
+              <Button variant="outline" size="sm" onClick={() => openEditProject(selectedProject)}>
                 <PencilSimpleIcon className="size-4" />
                 Edit
               </Button>
@@ -490,7 +484,7 @@ function SessionsPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Title</TableHead>
-                  <TableHead className="hidden sm:table-cell">Workspace</TableHead>
+                  <TableHead className="hidden sm:table-cell">Project</TableHead>
                   <TableHead>Updated</TableHead>
                   <TableHead className="hidden lg:table-cell">Directory</TableHead>
                   <TableHead className="w-0">
@@ -500,10 +494,10 @@ function SessionsPage() {
               </TableHeader>
               <TableBody>
                 {filteredSessions.map((session) => {
-                  const workspace = session.workspace_id
-                    ? workspacesById.get(session.workspace_id)
+                  const project = session.project_id
+                    ? projectsById.get(session.project_id)
                     : undefined;
-                  const color = workspace ? workspaceColor(workspace.id) : "bg-muted-foreground";
+                  const color = project ? projectColor(project.id) : "bg-muted-foreground";
                   return (
                     <TableRow
                       key={session.id}
@@ -534,13 +528,13 @@ function SessionsPage() {
                         </span>
                       </TableCell>
                       <TableCell className="hidden max-w-[420px] sm:table-cell">
-                        {workspace ? (
+                        {project ? (
                           <div className="flex min-w-0 items-center gap-2">
                             <span className={cn("size-2 rounded-sm", color)} />
-                            <span className="font-medium">{workspace.name}</span>
+                            <span className="font-medium">{project.name}</span>
                           </div>
                         ) : (
-                          <span className="italic text-muted-foreground">No workspace</span>
+                          <span className="italic text-muted-foreground">No project</span>
                         )}
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-muted-foreground">
@@ -584,29 +578,29 @@ function SessionsPage() {
       )}
 
       <Dialog
-        open={workspaceDialogOpen}
-        onOpenChange={(open) => !open && setWorkspaceDialogOpen(false)}
+        open={projectDialogOpen}
+        onOpenChange={(open) => !open && setProjectDialogOpen(false)}
       >
         <DialogContent className="sm:max-w-2xl">
           <form
             noValidate
             onSubmit={(e) => {
               e.preventDefault();
-              workspaceForm.handleSubmit();
+              projectForm.handleSubmit();
             }}
             className="grid gap-4"
           >
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <FolderIcon className="size-4" />
-                {editingWorkspace ? "Edit workspace" : "New workspace"}
+                {editingProject ? "Edit project" : "New project"}
               </DialogTitle>
               <DialogDescription>
-                A workspace groups sessions and can set their initial working directory.
+                A project groups sessions and can set their initial working directory.
               </DialogDescription>
             </DialogHeader>
             <FieldGroup className="gap-3">
-              <workspaceForm.Field
+              <projectForm.Field
                 name="name"
                 children={(field) => (
                   <Field
@@ -614,31 +608,31 @@ function SessionsPage() {
                     data-invalid={field.state.meta.errors.length > 0 || undefined}
                   >
                     <FieldLabel
-                      htmlFor="workspace-name"
+                      htmlFor="project-name"
                       className="text-xs uppercase tracking-[0.16em] text-muted-foreground"
                     >
                       Name <span aria-hidden="true">*</span>
                       <span className="sr-only"> required</span>
                     </FieldLabel>
                     <Input
-                      id="workspace-name"
+                      id="project-name"
                       value={field.state.value}
                       onBlur={field.handleBlur}
                       onChange={(e) => field.handleChange(e.target.value)}
                       placeholder="e.g. Research project"
                       aria-describedby={
-                        field.state.meta.errors.length ? "workspace-name-error" : undefined
+                        field.state.meta.errors.length ? "project-name-error" : undefined
                       }
                       aria-invalid={field.state.meta.errors.length > 0}
                     />
                     <FieldError
-                      id="workspace-name-error"
+                      id="project-name-error"
                       errors={field.state.meta.errors as Array<{ message?: string }>}
                     />
                   </Field>
                 )}
               />
-              <workspaceForm.Field
+              <projectForm.Field
                 name="path"
                 children={(field) => (
                   <Field
@@ -646,22 +640,22 @@ function SessionsPage() {
                     data-invalid={field.state.meta.errors.length > 0 || undefined}
                   >
                     <FieldLabel
-                      htmlFor="workspace-directory"
+                      htmlFor="project-directory"
                       className="text-xs uppercase tracking-[0.16em] text-muted-foreground"
                     >
                       Working directory
                     </FieldLabel>
                     <div className="flex gap-2">
                       <Input
-                        id="workspace-directory"
+                        id="project-directory"
                         value={field.state.value}
                         onBlur={field.handleBlur}
                         onChange={(e) => field.handleChange(e.target.value)}
                         placeholder="~/Projects/wingman"
                         aria-describedby={
                           field.state.meta.errors.length
-                            ? "workspace-directory-description workspace-directory-error"
-                            : "workspace-directory-description"
+                            ? "project-directory-description project-directory-error"
+                            : "project-directory-description"
                         }
                         aria-invalid={field.state.meta.errors.length > 0}
                       />
@@ -669,11 +663,11 @@ function SessionsPage() {
                         Browse
                       </Button>
                     </div>
-                    <FieldDescription id="workspace-directory-description">
+                    <FieldDescription id="project-directory-description">
                       Optional. New sessions use this as their working directory.
                     </FieldDescription>
                     <FieldError
-                      id="workspace-directory-error"
+                      id="project-directory-error"
                       errors={field.state.meta.errors as Array<{ message?: string }>}
                     />
                   </Field>
@@ -681,13 +675,13 @@ function SessionsPage() {
               />
             </FieldGroup>
             <DialogFooter className="items-center sm:justify-between">
-              {editingWorkspace ? (
+              {editingProject ? (
                 <Button
                   type="button"
                   variant="outline"
                   className="text-destructive hover:text-destructive"
-                  onClick={() => setDeleteWorkspace(editingWorkspace)}
-                  disabled={savingWorkspace}
+                  onClick={() => setDeleteProject(editingProject)}
+                  disabled={savingProject}
                 >
                   <TrashIcon className="size-4" />
                   Delete
@@ -699,13 +693,13 @@ function SessionsPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setWorkspaceDialogOpen(false)}
-                  disabled={savingWorkspace}
+                  onClick={() => setProjectDialogOpen(false)}
+                  disabled={savingProject}
                 >
                   Cancel
                 </Button>
-                <Button type="submit" aria-busy={savingWorkspace} disabled={savingWorkspace}>
-                  {editingWorkspace ? "Save" : "Create"}
+                <Button type="submit" aria-busy={savingProject} disabled={savingProject}>
+                  {editingProject ? "Save" : "Create"}
                 </Button>
               </div>
             </DialogFooter>
@@ -803,7 +797,7 @@ function SessionsPage() {
               disabled={!directoryListing}
               onClick={() => {
                 if (directoryListing) {
-                  workspaceForm.setFieldValue("path", directoryListing.path);
+                  projectForm.setFieldValue("path", directoryListing.path);
                   setDirectoryPickerOpen(false);
                 }
               }}
@@ -831,7 +825,7 @@ function SessionsPage() {
               <DialogTitle>Edit session</DialogTitle>
               <DialogDescription>
                 Change the session name or working directory. Editing the directory removes any
-                workspace link.
+                project link.
               </DialogDescription>
             </DialogHeader>
             <FieldGroup className="gap-3">
@@ -915,24 +909,24 @@ function SessionsPage() {
       </Dialog>
 
       <AlertDialog
-        open={deleteWorkspace !== null}
-        onOpenChange={(open) => !open && setDeleteWorkspace(null)}
+        open={deleteProject !== null}
+        onOpenChange={(open) => !open && setDeleteProject(null)}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete workspace?</AlertDialogTitle>
+            <AlertDialogTitle>Delete project?</AlertDialogTitle>
             <AlertDialogDescription>
               Linked sessions keep their working directories, but they will no longer be linked to{" "}
-              {deleteWorkspace?.name}.
+              {deleteProject?.name}.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={!!deletingWorkspaceId}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={!!deletingProjectId}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
-              aria-busy={!!deletingWorkspaceId}
-              disabled={!deleteWorkspace || !!deletingWorkspaceId}
-              onClick={handleDeleteWorkspace}
+              aria-busy={!!deletingProjectId}
+              disabled={!deleteProject || !!deletingProjectId}
+              onClick={handleDeleteProject}
             >
               Delete
             </AlertDialogAction>

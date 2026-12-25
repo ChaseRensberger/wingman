@@ -14,7 +14,7 @@ Run `wingman <command> --help` for flags and arguments. For examples, see [Comma
 | `run [message]`                    | Send a prompt, piped text, or a file.                                            |
 | `console [directory]`              | Open the Console, optionally in a project.                                       |
 | `session`                          | List, resume, watch, export, or cancel work in saved sessions.                   |
-| `workspace`                        | Group sessions by directory.                                                     |
+| `project`                          | Group sessions by directory.                                                     |
 | `agent`                            | List, create, edit, or delete agents.                                            |
 | `models [provider]`                | List models. Use `models inspect <provider/model>` for details.                  |
 | `auth`                             | List providers, sign in, check status, or sign out.                              |
@@ -40,10 +40,10 @@ Run `wingman <command> --help` for flags and arguments. For examples, see [Comma
 | `--agent`, `-a`     | Agent name or ID. New sessions default to Build.                                     |
 | `--model`, `-m`     | Model reference. Required if the agent has no default and no previous model applies. |
 | `--session`, `-s`   | Resume a session by ID.                                                              |
-| `--continue`, `-c`  | Resume the most recently updated session in this directory or workspace.             |
+| `--continue`, `-c`  | Resume the most recently updated session in this directory or project.               |
 | `--ephemeral`       | Run without saving a session.                                                        |
 | `--directory`, `-C` | Working directory. Defaults to the current directory.                                |
-| `--workspace`       | Workspace ID in place of a directory.                                                |
+| `--project`         | Project ID in place of a directory.                                                  |
 | `--title`           | Title for a new saved session.                                                       |
 | `--file`, `-f`      | Append a UTF-8 file. Repeat for additional files.                                    |
 | `--format`          | `text` (default), `json`, or `jsonl`.                                                |

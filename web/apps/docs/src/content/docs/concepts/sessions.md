@@ -22,9 +22,9 @@ wingman run --session ses_example "What did we decide?"
 
 Wingman reuses the previous agent and model unless you choose others. Deleting a session permanently removes its history and run records.
 
-## Workspaces
+## Projects
 
-A [workspace](/concepts/workspaces) groups sessions and can give them a working directory on the server. Run `wingman console .` to open a new session in the current project.
+A [project](/concepts/projects) groups sessions and can give them a working directory on the server. Run `wingman console .` to open a new session in the current project.
 
 ## Questions
 

@@ -82,7 +82,7 @@ type SessionRun struct {
 	RequestID             string              `json:"request_id,omitempty"`
 	AdmittedVersion       int64               `json:"admitted_version"`
 	WorkDir               string              `json:"work_dir,omitempty"`
-	WorkspaceID           string              `json:"workspace_id,omitempty"`
+	ProjectID             string              `json:"project_id,omitempty"`
 	ClientID              string              `json:"client_id,omitempty"`
 	Sequence              int                 `json:"sequence"`
 	Status                string              `json:"status"`

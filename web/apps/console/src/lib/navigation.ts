@@ -14,11 +14,11 @@ export const navItems = [
   { to: "/settings", icon: GearIcon, label: "Settings" },
 ] as const;
 
-export function sessionsWorkspace(
+export function sessionsProject(
   pathname: string,
-  workspace: unknown,
+  project: unknown,
   previous?: string,
 ): string | undefined {
   if (pathname !== "/sessions" && pathname !== "/sessions/") return previous;
-  return typeof workspace === "string" ? workspace : undefined;
+  return typeof project === "string" ? project : undefined;
 }

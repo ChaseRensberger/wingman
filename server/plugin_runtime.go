@@ -137,7 +137,7 @@ func (s *Server) pluginHostCall(ctx context.Context, method string, input json.R
 		return nil, errors.New("host API path must be server-relative")
 	}
 	allowed := false
-	for _, prefix := range []string{"/sessions", "/agents", "/workspaces", "/tools", "/mcp", "/actions", "/catalog", "/provider", "/rpc-plugins"} {
+	for _, prefix := range []string{"/sessions", "/agents", "/projects", "/tools", "/mcp", "/actions", "/catalog", "/provider", "/rpc-plugins"} {
 		if uri.Path == prefix || strings.HasPrefix(uri.Path, prefix+"/") {
 			allowed = true
 			break

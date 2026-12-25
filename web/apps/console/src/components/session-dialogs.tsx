@@ -77,7 +77,7 @@ export function SessionDialogs(props: Props) {
             <DialogHeader>
               <DialogTitle>Edit session</DialogTitle>
               <DialogDescription>
-                Changing the working directory removes the workspace link.
+                Changing the working directory removes the project link.
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-3">

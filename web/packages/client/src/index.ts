@@ -34,7 +34,7 @@ export type CompletionOptions = components["schemas"]["CompletionOptions"];
 export type CompletionDecision = components["schemas"]["CompletionDecision"];
 export type CompletionReplyRequest = components["schemas"]["CompletionReplyRequest"];
 export type ToolUse = components["schemas"]["ToolUse"];
-export type Workspace = components["schemas"]["Workspace"];
+export type Project = components["schemas"]["Project"];
 
 export class APIError extends Error {
   readonly status: number;
@@ -558,23 +558,23 @@ export function createWingmanClient(options: WingmanClientOptions) {
       stream: (request: RunRequest, streamOptions?: RunStreamOptions) =>
         streamRun(request, streamConfig, streamOptions),
     },
-    workspaces: {
-      list: () => requestData(api.GET("/workspaces")),
-      create: (request: components["schemas"]["CreateWorkspaceRequest"]) =>
-        requestData(api.POST("/workspaces", { body: request })),
-      get: (id: string) => requestData(api.GET("/workspaces/{id}", { params: { path: { id } } })),
-      update: (id: string, request: components["schemas"]["UpdateWorkspaceRequest"]) =>
+    projects: {
+      list: () => requestData(api.GET("/projects")),
+      create: (request: components["schemas"]["CreateProjectRequest"]) =>
+        requestData(api.POST("/projects", { body: request })),
+      get: (id: string) => requestData(api.GET("/projects/{id}", { params: { path: { id } } })),
+      update: (id: string, request: components["schemas"]["UpdateProjectRequest"]) =>
         requestData(
-          api.PUT("/workspaces/{id}", {
+          api.PUT("/projects/{id}", {
             params: { path: { id } },
             body: request,
           }),
         ),
       delete: (id: string) =>
-        requestData(api.DELETE("/workspaces/{id}", { params: { path: { id } } })),
+        requestData(api.DELETE("/projects/{id}", { params: { path: { id } } })),
       sessions: {
         list: (id: string) =>
-          requestData(api.GET("/workspaces/{id}/sessions", { params: { path: { id } } })),
+          requestData(api.GET("/projects/{id}/sessions", { params: { path: { id } } })),
       },
     },
     catalog: {
