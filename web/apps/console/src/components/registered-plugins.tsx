@@ -1,3 +1,4 @@
+import { Badge } from "@wingman/core/components/core/badge";
 import { useQuery } from "@tanstack/react-query";
 import type { PluginsResponse } from "@wingman-actor/client";
 
@@ -17,9 +18,9 @@ export function RegisteredPluginsContent({ inventory }: { inventory: PluginsResp
           className="flex items-center justify-between gap-3 rounded-lg border p-3"
         >
           <span className="min-w-0 break-words text-sm font-medium">{plugin.id}</span>
-          <span className="shrink-0 text-xs text-muted-foreground">
+          <Badge variant={plugin.enabled ? "success" : "secondary"}>
             {plugin.enabled ? "Enabled" : "Disabled"}
-          </span>
+          </Badge>
         </div>
       ))}
     </div>
@@ -42,6 +43,7 @@ export function RegisteredPlugins() {
           variant="ghost"
           size="sm"
           disabled={query.isFetching}
+          aria-busy={query.isFetching}
           onClick={() => void query.refetch()}
         >
           Refresh

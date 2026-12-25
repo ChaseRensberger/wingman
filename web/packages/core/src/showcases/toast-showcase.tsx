@@ -67,7 +67,7 @@ function ToastDemo() {
 export function ToastShowcase() {
   return (
     <ToastProvider>
-      <section className="py-4 space-y-8">
+      <section className="flex flex-col gap-6 py-8">
         <h2 className="text-2xl font-semibold">Toast</h2>
         <ToastDemo />
       </section>

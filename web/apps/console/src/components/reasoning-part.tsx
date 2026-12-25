@@ -20,8 +20,8 @@ export function ReasoningPart({
   const { title, body } = reasoningSummary(reasoning);
   if (!title && !body) return null;
   const header = (
-    <div className="flex min-w-0 items-center gap-2 text-xs text-primary">
-      {isStreaming && <Spinner size={16} className="size-4 shrink-0" label="Thinking" />}
+    <div className="flex min-w-0 items-center gap-2 text-xs text-link">
+      {isStreaming && <Spinner className="size-4 shrink-0" label="Thinking" />}
       <span className="shrink-0 font-medium transition-colors group-hover/thought:text-foreground">
         {isStreaming ? "Thinking" : "Thought:"}
       </span>

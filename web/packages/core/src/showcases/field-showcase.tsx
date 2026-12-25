@@ -11,7 +11,7 @@ import { Input } from "#components/core/input";
 
 export function FieldShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Field</h2>
       <FieldSet className="max-w-lg">
         <FieldLegend>Profile</FieldLegend>
@@ -19,13 +19,25 @@ export function FieldShowcase() {
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="name">Full name</FieldLabel>
-            <Input id="name" autoComplete="off" placeholder="Evil Rabbit" />
-            <FieldDescription>This appears on invoices and emails.</FieldDescription>
+            <Input
+              id="name"
+              autoComplete="name"
+              placeholder="Alex Morgan"
+              aria-describedby="name-description"
+            />
+            <FieldDescription id="name-description">
+              This appears on invoices and emails.
+            </FieldDescription>
           </Field>
           <Field>
             <FieldLabel htmlFor="username">Username</FieldLabel>
-            <Input id="username" autoComplete="off" aria-invalid />
-            <FieldError>Choose another username.</FieldError>
+            <Input
+              id="username"
+              autoComplete="username"
+              aria-invalid
+              aria-describedby="username-error"
+            />
+            <FieldError id="username-error">Choose another username.</FieldError>
           </Field>
         </FieldGroup>
       </FieldSet>

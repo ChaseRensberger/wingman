@@ -2,7 +2,7 @@ import { Skeleton } from "#components/core/skeleton";
 
 export function SkeletonShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Skeleton</h2>
       <div className="space-y-4">
         <div className="flex items-center gap-4">

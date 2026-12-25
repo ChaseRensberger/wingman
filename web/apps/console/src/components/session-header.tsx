@@ -44,7 +44,7 @@ type Props = {
 
 export function SessionHeader(props: Props) {
   return (
-    <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3 sm:px-4">
+    <header className="flex min-h-14 shrink-0 items-center gap-2 border-b px-3 sm:px-6">
       <Button
         render={<Link to="/sessions" />}
         nativeButton={false}
@@ -90,7 +90,7 @@ export function SessionHeader(props: Props) {
         <DropdownMenuTrigger
           render={<Button variant="ghost" size="icon-sm" aria-label="Session actions" />}
         >
-          <DotsThreeIcon className="size-4" weight="bold" />
+          <DotsThreeIcon className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64">
           <DropdownMenuGroup>

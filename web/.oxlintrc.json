@@ -55,6 +55,18 @@
       "rules": {
         "react/only-export-components": "off"
       }
+    },
+    {
+      "files": ["packages/core/src/components/core/{badge,button,toggle}.tsx"],
+      "rules": {
+        "react/only-export-components": [
+          "error",
+          {
+            "allowConstantExport": true,
+            "allowExportNames": ["badgeVariants", "buttonVariants", "toggleVariants"]
+          }
+        ]
+      }
     }
   ]
 }

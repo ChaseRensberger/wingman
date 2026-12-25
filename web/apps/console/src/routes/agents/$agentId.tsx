@@ -153,15 +153,17 @@ function AgentDetailPage() {
   const crumbLabel = agent?.name || agentId;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8">
       <div className="mb-4 flex items-center justify-between gap-4">
         <PageBreadcrumb items={[{ label: "Agents", to: "/agents" }, { label: crumbLabel }]} />
         {agent && (
           <AlertDialog>
             <AlertDialogTrigger
-              render={<Button size="sm" variant="destructive" disabled={deleting} />}
+              render={
+                <Button size="sm" variant="destructive" aria-busy={deleting} disabled={deleting} />
+              }
             >
-              {deleting ? "Deleting..." : "Delete"}
+              Delete
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
@@ -172,8 +174,13 @@ function AgentDetailPage() {
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
-                <AlertDialogAction variant="destructive" onClick={remove} disabled={deleting}>
-                  {deleting ? "Deleting..." : "Delete"}
+                <AlertDialogAction
+                  variant="destructive"
+                  onClick={remove}
+                  aria-busy={deleting}
+                  disabled={deleting}
+                >
+                  Delete
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -183,7 +190,7 @@ function AgentDetailPage() {
 
       {loading ? (
         <div className="flex items-center gap-3 py-8 text-sm text-muted-foreground">
-          <Spinner size={24} />
+          <Spinner className="[&_svg]:size-6" />
           <span>Loading...</span>
         </div>
       ) : !agent ? (
@@ -205,7 +212,7 @@ function AgentDetailPage() {
                 className="gap-1"
                 data-invalid={field.state.meta.errors.length > 0 || undefined}
               >
-                <FieldLabel className="text-xs">
+                <FieldLabel htmlFor={`agent-${field.name}`} className="text-xs">
                   Name <span aria-hidden="true">*</span>
                   <span className="sr-only"> required</span>
                 </FieldLabel>
@@ -214,9 +221,16 @@ function AgentDetailPage() {
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(e) => field.handleChange(e.target.value)}
+                  id={`agent-${field.name}`}
+                  aria-describedby={
+                    field.state.meta.errors.length ? `agent-${field.name}-error` : undefined
+                  }
                   aria-invalid={field.state.meta.errors.length > 0}
                 />
-                <FieldError errors={field.state.meta.errors as Array<{ message?: string }>} />
+                <FieldError
+                  id={`agent-${field.name}-error`}
+                  errors={field.state.meta.errors as Array<{ message?: string }>}
+                />
               </Field>
             )}
           />
@@ -227,15 +241,24 @@ function AgentDetailPage() {
                 className="gap-1"
                 data-invalid={field.state.meta.errors.length > 0 || undefined}
               >
-                <FieldLabel className="text-xs">Instructions</FieldLabel>
+                <FieldLabel htmlFor={`agent-${field.name}`} className="text-xs">
+                  Instructions
+                </FieldLabel>
                 <Textarea
                   className="min-h-40"
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(e) => field.handleChange(e.target.value)}
+                  id={`agent-${field.name}`}
+                  aria-describedby={
+                    field.state.meta.errors.length ? `agent-${field.name}-error` : undefined
+                  }
                   aria-invalid={field.state.meta.errors.length > 0}
                 />
-                <FieldError errors={field.state.meta.errors as Array<{ message?: string }>} />
+                <FieldError
+                  id={`agent-${field.name}-error`}
+                  errors={field.state.meta.errors as Array<{ message?: string }>}
+                />
               </Field>
             )}
           />
@@ -254,7 +277,9 @@ function AgentDetailPage() {
                         className="gap-1"
                         data-invalid={field.state.meta.errors.length > 0 || undefined}
                       >
-                        <FieldLabel className="text-xs">Provider</FieldLabel>
+                        <FieldLabel htmlFor={`agent-${field.name}`} className="text-xs">
+                          Provider
+                        </FieldLabel>
                         <Select
                           value={field.state.value}
                           onValueChange={(value) => {
@@ -263,7 +288,15 @@ function AgentDetailPage() {
                             form.setFieldValue("variant", "");
                           }}
                         >
-                          <SelectTrigger>
+                          <SelectTrigger
+                            id={`agent-${field.name}`}
+                            aria-invalid={field.state.meta.errors.length > 0}
+                            aria-describedby={
+                              field.state.meta.errors.length
+                                ? `agent-${field.name}-error`
+                                : undefined
+                            }
+                          >
                             <SelectValue placeholder="Select provider" />
                           </SelectTrigger>
                           <SelectContent>
@@ -275,6 +308,7 @@ function AgentDetailPage() {
                           </SelectContent>
                         </Select>
                         <FieldError
+                          id={`agent-${field.name}-error`}
                           errors={field.state.meta.errors as Array<{ message?: string }>}
                         />
                       </Field>
@@ -287,7 +321,9 @@ function AgentDetailPage() {
                         className="gap-1"
                         data-invalid={field.state.meta.errors.length > 0 || undefined}
                       >
-                        <FieldLabel className="text-xs">Model</FieldLabel>
+                        <FieldLabel htmlFor={`agent-${field.name}`} className="text-xs">
+                          Model
+                        </FieldLabel>
                         <Select
                           value={field.state.value}
                           onValueChange={(value) => {
@@ -296,7 +332,15 @@ function AgentDetailPage() {
                           }}
                           disabled={!provider || providerModels.length === 0}
                         >
-                          <SelectTrigger>
+                          <SelectTrigger
+                            id={`agent-${field.name}`}
+                            aria-invalid={field.state.meta.errors.length > 0}
+                            aria-describedby={
+                              field.state.meta.errors.length
+                                ? `agent-${field.name}-error`
+                                : undefined
+                            }
+                          >
                             <SelectValue
                               placeholder={provider ? "Select model" : "Select provider first"}
                             />
@@ -310,6 +354,7 @@ function AgentDetailPage() {
                           </SelectContent>
                         </Select>
                         <FieldError
+                          id={`agent-${field.name}-error`}
                           errors={field.state.meta.errors as Array<{ message?: string }>}
                         />
                       </Field>
@@ -323,12 +368,22 @@ function AgentDetailPage() {
                           className="gap-1"
                           data-invalid={field.state.meta.errors.length > 0 || undefined}
                         >
-                          <FieldLabel className="text-xs">Variant</FieldLabel>
+                          <FieldLabel htmlFor={`agent-${field.name}`} className="text-xs">
+                            Variant
+                          </FieldLabel>
                           <Select
                             value={field.state.value || null}
                             onValueChange={(value) => field.handleChange(value ?? "")}
                           >
-                            <SelectTrigger>
+                            <SelectTrigger
+                              id={`agent-${field.name}`}
+                              aria-invalid={field.state.meta.errors.length > 0}
+                              aria-describedby={
+                                field.state.meta.errors.length
+                                  ? `agent-${field.name}-error`
+                                  : undefined
+                              }
+                            >
                               <SelectValue placeholder="Select variant">
                                 {(value) => value ?? "Provider default"}
                               </SelectValue>
@@ -343,6 +398,7 @@ function AgentDetailPage() {
                             </SelectContent>
                           </Select>
                           <FieldError
+                            id={`agent-${field.name}-error`}
                             errors={field.state.meta.errors as Array<{ message?: string }>}
                           />
                         </Field>
@@ -358,7 +414,9 @@ function AgentDetailPage() {
             children={(field) => (
               <div className="grid gap-2">
                 <div className="flex items-center justify-between gap-3">
-                  <label className="text-xs font-medium">Tools</label>
+                  <span id="agent-tools" className="text-xs font-medium">
+                    Tools
+                  </span>
                   <div className="flex gap-1">
                     <Button
                       type="button"
@@ -378,10 +436,11 @@ function AgentDetailPage() {
                     </Button>
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div role="group" aria-labelledby="agent-tools" className="flex flex-wrap gap-2">
                   {toolCatalog.map((tool) => (
                     <Button
                       key={tool.name}
+                      aria-pressed={field.state.value.includes(tool.name)}
                       type="button"
                       onClick={() => {
                         const current = field.state.value;
@@ -412,22 +471,31 @@ function AgentDetailPage() {
                 className="gap-1"
                 data-invalid={field.state.meta.errors.length > 0 || undefined}
               >
-                <FieldLabel className="text-xs">Output schema JSON</FieldLabel>
+                <FieldLabel htmlFor={`agent-${field.name}`} className="text-xs">
+                  Output schema JSON
+                </FieldLabel>
                 <Textarea
                   className="min-h-32 font-mono text-xs"
                   placeholder="Optional JSON Schema"
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(e) => field.handleChange(e.target.value)}
+                  id={`agent-${field.name}`}
+                  aria-describedby={
+                    field.state.meta.errors.length ? `agent-${field.name}-error` : undefined
+                  }
                   aria-invalid={field.state.meta.errors.length > 0}
                 />
-                <FieldError errors={field.state.meta.errors as Array<{ message?: string }>} />
+                <FieldError
+                  id={`agent-${field.name}-error`}
+                  errors={field.state.meta.errors as Array<{ message?: string }>}
+                />
               </Field>
             )}
           />
           <div className="flex justify-end">
-            <Button type="submit" disabled={saving}>
-              {saving ? "Saving..." : "Save changes"}
+            <Button type="submit" aria-busy={saving} disabled={saving}>
+              Save changes
             </Button>
           </div>
         </form>

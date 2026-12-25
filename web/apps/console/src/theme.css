@@ -1,4 +1,14 @@
 :root {
+  --markdown-list-marker: var(--link);
+  --markdown-heading: var(--foreground);
+  --markdown-strong: var(--foreground);
+  --markdown-emph: var(--foreground);
+  --markdown-quote: var(--muted-foreground);
+  --markdown-code: var(--foreground);
+  --code-background: var(--card);
+  --code-foreground: var(--foreground);
+  --code-muted: var(--muted-foreground);
+  --code-border: var(--border);
   --console-command-background: var(--code-background);
   --console-command-foreground: var(--code-foreground);
   --console-command-muted: var(--code-muted);

@@ -1,7 +1,7 @@
+import { Alert, AlertTitle, AlertDescription } from "@wingman/core/components/core/alert";
 import { ArrowClockwiseIcon, CheckIcon, CopyIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useMemo } from "react";
 
-import WingmanIcon from "@/assets/icon-128.png";
 import { ChatMessage } from "@/components/chat-message";
 import { ExplorationGroup } from "@/components/exploration-group";
 import { RawMessages } from "@/components/raw-messages";
@@ -63,7 +63,7 @@ type Props = {
 function ThinkingIndicator() {
   return (
     <div className="flex justify-center px-4 py-5">
-      <Spinner size={28} className="size-7" label="Responding" />
+      <Spinner className="[&_svg]:size-7" label="Responding" />
     </div>
   );
 }
@@ -81,6 +81,7 @@ function PermissionRequestCard({
   return (
     <section
       aria-labelledby={headingID}
+      aria-busy={replying}
       className="my-5 rounded-lg border border-border bg-muted/30 p-4 text-sm"
     >
       <div className="font-medium" id={headingID}>
@@ -93,7 +94,7 @@ function PermissionRequestCard({
       <ul className="mt-2 space-y-1" aria-label="Requested resources">
         {request.resources.map((resource, index) => (
           <li key={`${resource}:${index}`} className="break-all text-muted-foreground">
-            <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs text-foreground">
+            <code className="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs text-foreground">
               {resource}
             </code>
           </li>
@@ -240,7 +241,7 @@ export function SessionTranscript({
           ) : messages.length === 0 && !notices?.length && !isStreaming && !failedRun ? (
             <div className="flex flex-1 items-start justify-center pt-[20dvh] pb-12 text-center">
               <div className="flex flex-col items-center gap-4">
-                <img src={WingmanIcon} className="size-16" alt="Wingman logo" />
+                <span className="text-xs font-medium tracking-[0.25em] text-link">WINGMAN</span>
                 <div className="text-2xl font-semibold sm:text-3xl">{greeting}</div>
               </div>
             </div>
@@ -339,26 +340,21 @@ export function SessionTranscript({
               ))}
               {showThinking && <ThinkingIndicator />}
               {failedRun && (
-                <div className="my-5 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
-                  <div className="flex items-start gap-2">
-                    <WarningCircleIcon
-                      className="mt-0.5 size-4 shrink-0 text-destructive"
-                      weight="fill"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="font-medium text-destructive">
-                        {failedRun.kind === "action" ? "Action failed" : "Message failed"}
-                      </div>
-                      <pre
-                        data-scrollable
-                        tabIndex={0}
-                        className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap font-sans text-xs text-muted-foreground"
-                      >
-                        {failedRun.error}
-                      </pre>
-                    </div>
-                  </div>
-                  <div className="mt-3 flex justify-end gap-2">
+                <Alert variant="destructive" className="my-5">
+                  <WarningCircleIcon />
+                  <AlertTitle>
+                    {failedRun.kind === "action" ? "Action failed" : "Message failed"}
+                  </AlertTitle>
+                  <AlertDescription className="min-w-0">
+                    <pre
+                      data-scrollable
+                      tabIndex={0}
+                      className="max-h-32 max-w-full overflow-auto whitespace-pre-wrap text-xs"
+                    >
+                      {failedRun.error}
+                    </pre>
+                  </AlertDescription>
+                  <div className="col-span-full mt-3 flex flex-wrap justify-end gap-2 text-foreground">
                     <Button size="sm" variant="ghost" type="button" onClick={onCopyFailedRunError}>
                       {copiedFailedRunError ? (
                         <CheckIcon className="size-4" />
@@ -372,7 +368,7 @@ export function SessionTranscript({
                       Retry
                     </Button>
                   </div>
-                </div>
+                </Alert>
               )}
             </div>
           )}
@@ -380,14 +376,14 @@ export function SessionTranscript({
       </div>
       {scroll.scrollbar.height > 0 && (
         <div
-          className={`absolute right-0 z-10 w-3 select-none transition-opacity duration-200 ${scroll.isHovered || scroll.isScrolling || scroll.isScrollbarDragging ? "opacity-100" : "pointer-events-none opacity-0"}`}
+          className={`absolute right-0 z-10 w-3 select-none transition-opacity duration-150 ${scroll.isHovered || scroll.isScrolling || scroll.isScrollbarDragging ? "opacity-100" : "pointer-events-none opacity-0"}`}
           style={{ height: scroll.scrollbar.height, top: scroll.scrollbar.top }}
           onPointerDown={scroll.handleScrollbarPointerDown}
           onPointerMove={scroll.handleScrollbarPointerMove}
           onPointerUp={scroll.handleScrollbarPointerUp}
           onPointerCancel={scroll.handleScrollbarPointerUp}
         >
-          <div className="absolute inset-y-0 left-1/2 w-1 -translate-x-1/2 rounded-full bg-border/70 transition-colors hover:bg-foreground/40" />
+          <div className="absolute inset-y-0 left-1/2 w-1 -translate-x-1/2 rounded-sm bg-border/70 transition-colors hover:bg-foreground/40" />
         </div>
       )}
     </div>

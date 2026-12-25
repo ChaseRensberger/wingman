@@ -89,12 +89,12 @@ function visibleOutputTokens(usage: Usage): number {
 }
 
 export const workspaceColors = [
-  "bg-sky-400",
-  "bg-emerald-400",
-  "bg-blue-400",
-  "bg-amber-400",
-  "bg-violet-400",
-  "bg-pink-400",
+  "bg-link",
+  "bg-muted-foreground",
+  "bg-success",
+  "bg-warning",
+  "bg-foreground",
+  "bg-input",
 ];
 
 export function workspaceColor(workspaceId: string) {

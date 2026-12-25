@@ -3,9 +3,9 @@ import { Field, FieldLabel } from "#components/core/field";
 
 export function RadioGroupShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Radio Group</h2>
-      <RadioGroup defaultValue="default">
+      <RadioGroup defaultValue="default" aria-label="Density">
         <Field orientation="horizontal">
           <RadioGroupItem value="default" id="default" />
           <FieldLabel htmlFor="default">Default</FieldLabel>

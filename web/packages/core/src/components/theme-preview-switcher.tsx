@@ -5,6 +5,7 @@ import { RadioGroup, RadioGroupItem } from "#components/core/radio-group";
 import { useTheme } from "#components/theme-context";
 import { type ColorMode } from "#components/theme-provider";
 import { supportsColorMode, themes } from "#themes/registry";
+import { FieldLabel } from "#components/core/field";
 import { cn } from "#lib/utils";
 
 const colorModeOptions = [
@@ -16,6 +17,7 @@ const colorModeOptions = [
 export function ThemePreviewSwitcher() {
   const { theme, colorMode, resolvedColorMode, setColorMode, setTheme } = useTheme();
 
+  const displayedMode = supportsColorMode(theme, colorMode) ? colorMode : resolvedColorMode;
   return (
     <div className="space-y-4">
       <Card size="sm">
@@ -24,30 +26,36 @@ export function ThemePreviewSwitcher() {
         </CardHeader>
         <CardContent>
           <RadioGroup
-            value={colorMode}
+            aria-label="Color mode"
+            value={displayedMode}
             onValueChange={(value) => setColorMode(value as ColorMode)}
-            className="inline-grid w-full max-w-md grid-cols-3 rounded-[var(--radius)] border bg-muted p-1"
+            className="flex-row flex-wrap"
           >
             {colorModeOptions.map((option) => {
               const Icon = option.icon;
-              const active = colorMode === option.value;
+              const active = displayedMode === option.value;
               const available = supportsColorMode(theme, option.value);
 
               return (
-                <label
+                <FieldLabel
+                  htmlFor={`mode-${option.value}`}
                   key={option.value}
                   className={cn(
-                    "flex items-center justify-center gap-2 rounded-[var(--radius)] px-3 py-2 text-sm font-medium transition-[color,background-color,box-shadow] duration-150",
-                    available ? "cursor-pointer" : "cursor-not-allowed opacity-45",
+                    "min-h-9 gap-1.5 rounded-sm border px-2.5 py-2 transition-colors pointer-coarse:min-h-11",
+                    available ? "cursor-pointer" : "cursor-not-allowed opacity-50",
                     active
-                      ? "bg-background text-foreground shadow-sm ring-1 ring-border/80"
-                      : "text-muted-foreground hover:text-foreground",
+                      ? "border-link bg-accent text-accent-foreground"
+                      : "border-input hover:bg-muted",
                   )}
                 >
-                  <RadioGroupItem value={option.value} disabled={!available} className="sr-only" />
+                  <RadioGroupItem
+                    id={`mode-${option.value}`}
+                    value={option.value}
+                    disabled={!available}
+                  />
                   <Icon className="size-4" />
                   <span>{option.label}</span>
-                </label>
+                </FieldLabel>
               );
             })}
           </RadioGroup>
@@ -59,6 +67,7 @@ export function ThemePreviewSwitcher() {
         </CardHeader>
         <CardContent className="space-y-3">
           <RadioGroup
+            aria-label="Theme"
             value={theme.id}
             onValueChange={(value) => setTheme(value)}
             className="grid max-w-2xl gap-2 sm:grid-cols-3"
@@ -70,33 +79,34 @@ export function ThemePreviewSwitcher() {
                 : option.modes[0];
 
               return (
-                <label
+                <FieldLabel
+                  htmlFor={`theme-${option.id}`}
                   key={option.id}
                   className={cn(
-                    "cursor-pointer rounded-[var(--radius)] border p-3 transition-[color,background-color,box-shadow] duration-150",
-                    active
-                      ? "border-primary bg-primary/15 ring-1 ring-primary/30"
-                      : "hover:bg-muted",
+                    "w-full cursor-pointer flex-col items-stretch rounded-sm border p-3 transition-colors",
+                    active ? "border-link bg-accent" : "border-input hover:bg-muted",
                   )}
                 >
-                  <RadioGroupItem value={option.id} className="sr-only" />
                   <span
+                    data-preview=""
+                    aria-hidden="true"
                     data-theme={option.id}
                     data-mode={previewMode}
-                    className="mb-3 flex overflow-hidden rounded border"
+                    className="flex overflow-hidden rounded-sm border"
                   >
                     <span className="h-7 flex-1 bg-background" />
                     <span className="h-7 flex-1 bg-card" />
                     <span className="h-7 flex-1 bg-primary" />
                     <span className="h-7 flex-1 bg-destructive" />
                   </span>
-                  <span className="flex items-center justify-between gap-2 text-sm font-medium">
+                  <span className="flex items-center gap-2 text-sm font-medium">
+                    <RadioGroupItem id={`theme-${option.id}`} value={option.id} />
                     {option.label}
                     {option.modes.length === 1 && (
                       <span className="text-xs font-normal text-muted-foreground">Dark</span>
                     )}
                   </span>
-                </label>
+                </FieldLabel>
               );
             })}
           </RadioGroup>

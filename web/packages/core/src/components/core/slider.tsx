@@ -56,7 +56,7 @@ function SliderIndicator({ className, ...props }: SliderPrimitive.Indicator.Prop
   return (
     <SliderPrimitive.Indicator
       data-slot="slider-indicator"
-      className={cn("absolute h-full rounded-full bg-primary", className)}
+      className={cn("absolute h-full rounded-full bg-link", className)}
       {...props}
     />
   );
@@ -67,7 +67,7 @@ function SliderThumb({ className, ...props }: SliderPrimitive.Thumb.Props) {
     <SliderPrimitive.Thumb
       data-slot="slider-thumb"
       className={cn(
-        "size-4 rounded-full border-2 border-primary bg-background shadow outline-none transition-[color,box-shadow] duration-150 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
+        "size-6 rounded-full border-2 border-link bg-background outline-none transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50",
         className,
       )}
       {...props}

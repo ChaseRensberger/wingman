@@ -31,7 +31,7 @@ export function ToolDiff({ files }: { files: PatchFile[] }) {
               {file.movePath && (
                 <span className="truncate text-xs text-muted-foreground">→ {file.movePath}</span>
               )}
-              <span className="ml-auto shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+              <span className="ml-auto shrink-0 rounded-sm border px-1.5 py-0.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 {operationLabel(file.type)}
               </span>
               <span className="shrink-0 font-mono text-xs text-[var(--console-diff-add-foreground)]">

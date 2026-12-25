@@ -3,7 +3,7 @@ import { Toggle } from "#components/core/toggle";
 
 export function ToggleShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Toggle</h2>
       <div className="space-y-4">
         <div className="flex flex-wrap gap-3">
@@ -26,18 +26,12 @@ export function ToggleShowcase() {
           </Toggle>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Toggle size="sm" aria-label="Bold">
-            Small
-          </Toggle>
-          <Toggle size="default" aria-label="Bold">
-            Default
-          </Toggle>
-          <Toggle size="lg" aria-label="Bold">
-            Large
-          </Toggle>
+          <Toggle size="sm">Small</Toggle>
+          <Toggle size="default">Default</Toggle>
+          <Toggle size="lg">Large</Toggle>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Toggle disabled aria-label="Bold">
+          <Toggle disabled>
             <TextB /> Disabled
           </Toggle>
         </div>

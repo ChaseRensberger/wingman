@@ -5,7 +5,12 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div
       data-slot="table-wrapper"
-      className="relative w-full overflow-auto rounded-[var(--radius)] border bg-card shadow-sm"
+      className="relative w-full overflow-auto rounded-[var(--radius)] border bg-card"
+      // Keyboard users need to scroll wide tables without focusing a cell.
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+      tabIndex={0}
+      role="region"
+      aria-label="Scrollable table"
     >
       <table
         data-slot="table"
@@ -54,7 +59,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "group hover:bg-primary/15 data-[state=selected]:bg-primary/15 [&>td]:border-b [&>td]:border-border",
+        "group hover:bg-muted data-[state=selected]:bg-accent [&>td]:border-b [&>td]:border-border",
         className,
       )}
       {...props}
@@ -67,7 +72,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-11 border-b px-4 text-left align-middle text-[0.68rem] font-semibold uppercase tracking-[0.16em] first:pl-5 last:pr-5 [&:has([role=checkbox])]:pr-0",
+        "h-11 border-b px-4 text-left align-middle text-xs font-medium [&:has([role=checkbox])]:pr-0",
         className,
       )}
       {...props}
@@ -79,10 +84,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
   return (
     <td
       data-slot="table-cell"
-      className={cn(
-        "px-4 py-3 align-middle first:pl-5 last:pr-5 [&:has([role=checkbox])]:pr-0",
-        className,
-      )}
+      className={cn("px-4 py-3 align-middle [&:has([role=checkbox])]:pr-0", className)}
       {...props}
     />
   );
@@ -92,7 +94,7 @@ function TableCaption({ className, ...props }: React.ComponentProps<"caption">) 
   return (
     <caption
       data-slot="table-caption"
-      className={cn("mt-4 text-sm text-muted-foreground", className)}
+      className={cn("p-3 text-left text-xs text-muted-foreground", className)}
       {...props}
     />
   );

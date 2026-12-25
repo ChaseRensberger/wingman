@@ -1,3 +1,4 @@
+import { Alert, AlertDescription } from "@wingman/core/components/core/alert";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { client, daemonConnectionFailureEvent, daemonRestartRequestedEvent } from "@/lib/client";
@@ -175,11 +176,10 @@ export function DaemonConnectionBanner() {
   if (phase === "live") return null;
 
   return (
-    <div
-      className="border-b border-amber-500/25 bg-amber-500/10 px-4 py-2 text-center text-xs text-amber-800 dark:text-amber-200"
-      role="status"
-    >
-      <p>{daemonConnectionMessage(phase, failure)}</p>
-    </div>
+    <Alert variant="warning" role="status" className="rounded-none border-x-0 border-t-0">
+      <AlertDescription className="justify-items-center text-center">
+        {daemonConnectionMessage(phase, failure)}
+      </AlertDescription>
+    </Alert>
   );
 }

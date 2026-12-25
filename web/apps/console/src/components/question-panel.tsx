@@ -1,3 +1,6 @@
+import { Checkbox } from "@wingman/core/components/core/checkbox";
+import { FieldLabel } from "@wingman/core/components/core/field";
+import { RadioGroup, RadioGroupItem } from "@wingman/core/components/core/radio-group";
 import { useEffect, useReducer, useRef, useState } from "react";
 import type { Question } from "@wingman-actor/client";
 import { createQuestionDraft, questionAnswers, reduceQuestionDraft } from "@/lib/questions";
@@ -17,6 +20,7 @@ export function QuestionPanel({ questions, onReply, onAbort }: Props) {
   return (
     <div
       className="min-h-0 shrink-0 px-3 pb-3 sm:px-4 sm:pb-4"
+      role="region"
       aria-label="Questions awaiting your answer"
     >
       <QuestionForm
@@ -73,9 +77,42 @@ function QuestionForm({
     }
   }
 
+  const options = prompt.options?.map((option, optionIndex) => {
+    const id = `${question.id}-${index}-${optionIndex}`;
+    const checked = selected.includes(option.label);
+    return (
+      <FieldLabel
+        key={option.label}
+        htmlFor={id}
+        className={`w-full cursor-pointer items-start gap-3 rounded-sm border p-3 transition-colors ${checked ? "border-link bg-accent" : "border-input hover:bg-muted"}`}
+      >
+        {prompt.multiple ? (
+          <Checkbox
+            id={id}
+            name={`${question.id}-${index}`}
+            value={option.label}
+            checked={checked}
+            disabled={replying}
+            onCheckedChange={() => dispatch({ type: "select", label: option.label })}
+            className="mt-0.5"
+          />
+        ) : (
+          <RadioGroupItem id={id} value={option.label} className="mt-0.5" />
+        )}
+        <span className="min-w-0 break-words">
+          {option.label}
+          <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+            {option.description}
+          </span>
+        </span>
+      </FieldLabel>
+    );
+  });
+
   return (
-    <Card className="mx-auto max-w-4xl gap-0 overflow-hidden p-0 shadow-lg shadow-primary/5">
+    <Card className="mx-auto max-w-4xl gap-0 overflow-hidden p-0">
       <form
+        aria-busy={replying}
         className="flex max-h-[60dvh] min-h-0 flex-col text-sm"
         onSubmit={(event) => {
           event.preventDefault();
@@ -95,33 +132,28 @@ function QuestionForm({
             <legend ref={headingRef} tabIndex={-1} className="w-full space-y-1 outline-none">
               <span className="block text-base font-medium break-words">{prompt.question}</span>
             </legend>
-            <div className="grid gap-2">
-              {(prompt.options ?? []).map((option) => (
-                <label
-                  key={option.label}
-                  className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-3 transition-colors focus-within:ring-2 focus-within:ring-ring ${selected.includes(option.label) ? "border-primary bg-primary/10" : "border-border hover:bg-muted/60"} ${replying ? "pointer-events-none opacity-60" : ""}`}
+            {options?.length ? (
+              prompt.multiple ? (
+                <div className="grid gap-2">{options}</div>
+              ) : (
+                <RadioGroup
+                  name={`${question.id}-${index}`}
+                  aria-label={prompt.question}
+                  disabled={replying}
+                  value={selected[0] ?? null}
+                  onValueChange={(value) => {
+                    if (typeof value === "string") dispatch({ type: "select", label: value });
+                  }}
                 >
-                  <input
-                    type={prompt.multiple ? "checkbox" : "radio"}
-                    name={`${question.id}-${index}`}
-                    checked={selected.includes(option.label)}
-                    className="mt-0.5 shrink-0 accent-primary"
-                    onChange={() => dispatch({ type: "select", label: option.label })}
-                  />
-                  <span className="min-w-0 break-words">
-                    <span className="font-medium">{option.label}</span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      {option.description}
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </div>
+                  {options}
+                </RadioGroup>
+              )
+            ) : null}
             <Textarea
               aria-label="Type your own answer"
               value={custom}
               placeholder="Type your own answer"
-              className="min-h-16 max-h-40 resize-y text-sm"
+              className="min-h-16 max-h-40 resize-y"
               onChange={(event) => dispatch({ type: "custom", text: event.target.value })}
             />
           </fieldset>
@@ -165,7 +197,7 @@ function QuestionForm({
               size="sm"
               disabled={replying || (last ? !canSubmit : !canContinue)}
             >
-              {replying ? "Sending…" : last ? "Submit answers" : "Next"}
+              {last ? "Submit answers" : "Next"}
             </Button>
           </div>
         </div>

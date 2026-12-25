@@ -1,7 +1,7 @@
 import * as React from "react";
 import { CaretLeftIcon, CaretRightIcon, DotsThreeIcon } from "@phosphor-icons/react";
 import { cn } from "#lib/utils";
-import { buttonVariants } from "#components/core/button-variants";
+import { buttonVariants } from "#components/core/button";
 
 function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
   return (
@@ -19,7 +19,7 @@ function PaginationContent({ className, ...props }: React.ComponentProps<"ul">) 
   return (
     <ul
       data-slot="pagination-content"
-      className={cn("flex flex-row items-center gap-1", className)}
+      className={cn("flex flex-row flex-wrap items-center gap-1", className)}
       {...props}
     />
   );

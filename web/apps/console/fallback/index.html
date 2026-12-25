@@ -5,14 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Wingman Web UI Unavailable</title>
     <style>
+      :root {
+        color-scheme: light dark;
+      }
       body {
         margin: 0;
         min-height: 100vh;
         display: grid;
         place-items: center;
-        background: #0f1115;
-        color: #f4f4f5;
-        font-family: "Figtree", system-ui, sans-serif;
+        background: light-dark(#f7f1e3, #090909);
+        color: light-dark(oklch(0.261264 0.010985 114.8458), #f7f1e3);
+        font-family: "OpenMono", ui-monospace, monospace;
       }
       main {
         max-width: 40rem;
@@ -20,8 +23,8 @@
       }
       code {
         font-family: "OpenMono", ui-monospace, monospace;
-        border-radius: 0.35rem;
-        background: #1f2430;
+        border-radius: 0.2rem;
+        background: light-dark(oklch(0.920853 0.023053 84.5927), oklch(0.204627 0 0));
         padding: 0.15rem 0.35rem;
       }
     </style>
@@ -30,8 +33,8 @@
     <main>
       <h1>Wingman Web UI is not bundled</h1>
       <p>
-        This source build was compiled without <code>web/dist</code>. Run the web build and compile
-        with <code>-tags webdist</code> to embed the production UI.
+        This source build was compiled without <code>web/apps/console/dist</code>. Run the web build
+        and compile with <code>-tags webdist</code> to embed the production UI.
       </p>
     </main>
   </body>

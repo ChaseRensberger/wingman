@@ -4,17 +4,16 @@
   "private": true,
   "type": "module",
   "imports": {
-    "#assets/*": "./src/assets/*",
     "#components/*": "./src/components/*.tsx",
     "#lib/*": "./src/lib/*.ts",
     "#themes/*": "./src/themes/*.ts"
   },
   "exports": {
-    "./fonts.css": "./src/fonts.css",
+    "./fonts.css": "./src/openmono/fonts.css",
     "./globals.css": "./src/globals.css",
-    "./assets/*": "./src/assets/*",
     "./components/*": "./src/components/*.tsx",
     "./lib/*": "./src/lib/*.ts",
+    "./themes.css": "./src/themes.css",
     "./themes/*": "./src/themes/*.ts"
   },
   "scripts": {
@@ -23,8 +22,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@base-ui/react": "^1.7.0",
-    "@fontsource-variable/figtree": "^5.3.1",
+    "@base-ui/react": "^1.9.0",
     "@phosphor-icons/react": "^2.1.10",
     "@tailwindcss/vite": "^4.2.4",
     "class-variance-authority": "^0.7.1",
@@ -35,8 +33,7 @@
     "remark-gfm": "^4.0.1",
     "shiki": "^4.0.2",
     "tailwind-merge": "^3.5.0",
-    "tailwindcss": "^4.2.4",
-    "tailwindcss-animate": "^1.0.7"
+    "tailwindcss": "^4.2.4"
   },
   "devDependencies": {
     "@babel/core": "^7.29.0",

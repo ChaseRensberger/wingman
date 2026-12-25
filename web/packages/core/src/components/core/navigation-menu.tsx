@@ -1,13 +1,30 @@
 import { NavigationMenu as NavigationMenuPrimitive } from "@base-ui/react/navigation-menu";
 import { cn } from "#lib/utils";
 
-function NavigationMenu({ className, ...props }: NavigationMenuPrimitive.Root.Props) {
+function NavigationMenu({ className, children, ...props }: NavigationMenuPrimitive.Root.Props) {
   return (
     <NavigationMenuPrimitive.Root
       data-slot="navigation-menu"
       className={cn("relative flex items-center", className)}
       {...props}
-    />
+    >
+      {children}
+      <NavigationMenuPrimitive.Portal>
+        <NavigationMenuPrimitive.Positioner
+          className="isolate z-50"
+          sideOffset={4}
+          collisionPadding={16}
+        >
+          <NavigationMenuPrimitive.Popup
+            data-slot="navigation-menu-popup"
+            aria-label="Navigation links"
+            className="max-h-(--available-height) w-auto max-w-[calc(100vw-2rem)] overflow-y-auto rounded-md border bg-popover p-1 shadow-overlay"
+          >
+            <NavigationMenuPrimitive.Viewport />
+          </NavigationMenuPrimitive.Popup>
+        </NavigationMenuPrimitive.Positioner>
+      </NavigationMenuPrimitive.Portal>
+    </NavigationMenuPrimitive.Root>
   );
 }
 
@@ -15,7 +32,7 @@ function NavigationMenuList({ className, ...props }: NavigationMenuPrimitive.Lis
   return (
     <NavigationMenuPrimitive.List
       data-slot="navigation-menu-list"
-      className={cn("flex flex-1 list-none items-center justify-center gap-1", className)}
+      className={cn("flex flex-1 flex-wrap list-none items-center gap-1", className)}
       {...props}
     />
   );
@@ -40,22 +57,11 @@ function NavigationMenuTrigger({ className, ...props }: NavigationMenuPrimitive.
 
 function NavigationMenuContent({ className, ...props }: NavigationMenuPrimitive.Content.Props) {
   return (
-    <NavigationMenuPrimitive.Portal>
-      <NavigationMenuPrimitive.Positioner className="isolate z-50" sideOffset={4}>
-        <NavigationMenuPrimitive.Viewport>
-          <NavigationMenuPrimitive.Popup
-            data-slot="navigation-menu-popup"
-            className="w-auto min-w-48 rounded-[var(--radius)] border bg-popover p-1 shadow-sm"
-          >
-            <NavigationMenuPrimitive.Content
-              data-slot="navigation-menu-content"
-              className={cn("p-1", className)}
-              {...props}
-            />
-          </NavigationMenuPrimitive.Popup>
-        </NavigationMenuPrimitive.Viewport>
-      </NavigationMenuPrimitive.Positioner>
-    </NavigationMenuPrimitive.Portal>
+    <NavigationMenuPrimitive.Content
+      data-slot="navigation-menu-content"
+      className={cn("max-h-(--available-height) overflow-y-auto p-1", className)}
+      {...props}
+    />
   );
 }
 

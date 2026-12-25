@@ -2,21 +2,24 @@ import { HoverCard, HoverCardTrigger, HoverCardContent } from "#components/core/
 
 export function HoverCardShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Hover Card</h2>
       <HoverCard>
         <HoverCardTrigger
-          render={<span className="cursor-pointer underline underline-offset-4 text-primary" />}
+          render={
+            <a
+              href="#typography"
+              aria-label="Typography reference"
+              className="w-fit text-link underline underline-offset-4"
+            />
+          }
         >
-          @wingman
+          Typography reference
         </HoverCardTrigger>
         <HoverCardContent>
-          <div className="space-y-2">
-            <h4 className="text-sm font-semibold">@wingman</h4>
-            <p className="text-sm text-muted-foreground">
-              Building the next generation of AI-powered developer tools.
-            </p>
-            <p className="text-xs text-muted-foreground">Joined January 2024</p>
+          <div className="flex flex-col gap-2">
+            <p className="font-medium">OpenMono</p>
+            <p className="text-sm text-muted-foreground">Font sizes, weights, and text roles.</p>
           </div>
         </HoverCardContent>
       </HoverCard>

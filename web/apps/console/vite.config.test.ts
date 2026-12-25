@@ -10,6 +10,16 @@ import { createServer, type ProxyOptions, type UserConfig } from "vite";
 
 import config from "./vite.config";
 
+test("Rensberger is the fallback and existing console theme IDs keep their palettes", () => {
+  expect(getTheme(null).id).toBe("rensberger");
+  expect(getTheme("unknown").id).toBe("rensberger");
+  for (const id of ["default", "gruvbox", "dracula", "nord", "rose-pine"]) {
+    expect(getTheme(id).id).toBe(id);
+  }
+  expect(getTheme("default").label).toBe("WingTheme");
+  expect(resolveColorMode(getTheme("dracula"), "system", "light")).toBe("dark");
+});
+
 test("the console applies the provider's theme and resolved mode before React starts", async () => {
   const vite = await createServer({
     configFile: false,

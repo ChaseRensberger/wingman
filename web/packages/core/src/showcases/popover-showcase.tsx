@@ -10,7 +10,7 @@ import {
 
 export function PopoverShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Popover</h2>
       <div className="space-y-4">
         <Popover>

@@ -74,10 +74,10 @@ test("a checkpoint without a summary has no empty disclosure control", () => {
   expect(markup).not.toContain("<summary");
 });
 
-test("running compaction shows the custom spinner to the left of its label", () => {
+test("running compaction shows the status spinner to the left of its label", () => {
   const markup = compaction(undefined, "", "in_progress");
-  expect(markup).toContain('data-hexwave=""');
-  expect(markup).toContain('aria-label="Compaction running"');
+  expect(markup).toContain('data-slot="spinner"');
+  expect(markup).toContain(">Compaction running</span>");
   expect(markup.indexOf("<svg")).toBeLessThan(markup.indexOf(">Compaction</span>"));
   expect(markup).not.toContain("<details");
   expect(markup).not.toContain(" in · ");
@@ -85,6 +85,6 @@ test("running compaction shows the custom spinner to the left of its label", () 
 
 test.each(["completed", "failed"] as const)("%s compaction never keeps spinning", (state) => {
   const markup = compaction(undefined, "", state);
-  expect(markup).not.toContain('data-hexwave=""');
+  expect(markup).not.toContain('data-slot="spinner"');
   expect(markup).toContain(state === "failed" ? "Compaction failed" : ">Compaction</span>");
 });

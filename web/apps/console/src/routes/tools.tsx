@@ -58,7 +58,7 @@ function ToolsPage() {
   }, [tools]);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-10">
       <div className="mb-4">
         <PageBreadcrumb items={[{ label: "Tools" }]} />
       </div>
@@ -74,7 +74,13 @@ function ToolsPage() {
               <h2 className="text-sm font-semibold">MCP servers</h2>
               <p className="text-xs text-muted-foreground">Configured in wingman.json.</p>
             </div>
-            <Button size="sm" variant="outline" onClick={() => toolsResult.refetch()}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={toolsResult.isFetching}
+              aria-busy={toolsResult.isFetching}
+              onClick={() => toolsResult.refetch()}
+            >
               Refresh
             </Button>
           </div>
@@ -95,7 +101,7 @@ function ToolsPage() {
                   <TableCell className="font-medium">{server.name}</TableCell>
                   <TableCell>{server.type}</TableCell>
                   <TableCell>
-                    <Badge variant={server.status === "connected" ? "default" : "outline"}>
+                    <Badge variant={server.status === "connected" ? "success" : "outline"}>
                       {server.status}
                     </Badge>
                   </TableCell>
@@ -108,19 +114,21 @@ function ToolsPage() {
                       <Button
                         size="xs"
                         variant="outline"
+                        aria-busy={busy === `${server.name}:disconnect`}
                         disabled={busy !== null}
                         onClick={() => mcpAction.mutate({ server, action: "disconnect" })}
                       >
-                        {busy === `${server.name}:disconnect` ? "Disconnecting..." : "Disconnect"}
+                        Disconnect
                       </Button>
                     ) : (
                       <Button
                         size="xs"
                         variant="outline"
+                        aria-busy={busy === `${server.name}:connect`}
                         disabled={busy !== null}
                         onClick={() => mcpAction.mutate({ server, action: "connect" })}
                       >
-                        {busy === `${server.name}:connect` ? "Connecting..." : "Connect"}
+                        Connect
                       </Button>
                     )}
                   </TableCell>
@@ -133,7 +141,7 @@ function ToolsPage() {
 
       {toolsResult.isPending ? (
         <div className="flex items-center gap-3 py-8 text-sm text-muted-foreground">
-          <Spinner size={24} />
+          <Spinner className="[&_svg]:size-6" />
           <span>Loading...</span>
         </div>
       ) : tools.length === 0 ? (

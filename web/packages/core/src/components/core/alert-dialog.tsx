@@ -3,8 +3,7 @@ import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog
 import { type VariantProps } from "class-variance-authority";
 
 import { cn } from "#lib/utils";
-import { buttonVariants } from "#components/core/button-variants";
-import { Button } from "#components/core/button";
+import { Button, type buttonVariants } from "#components/core/button";
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />;
@@ -42,7 +41,7 @@ function AlertDialogContent({
         data-slot="alert-dialog-content"
         data-size={size}
         className={cn(
-          "group/alert-dialog-content fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-3 rounded-[var(--radius)] border bg-popover p-4 shadow-sm data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-lg",
+          "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-3 overflow-y-auto rounded-[var(--radius)] border bg-popover p-4 text-popover-foreground shadow-overlay data-[size=sm]:max-w-xs",
           className,
         )}
         {...props}

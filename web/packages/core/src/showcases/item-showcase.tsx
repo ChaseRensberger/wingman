@@ -11,7 +11,7 @@ import { FileIcon, FolderIcon, ImageIcon } from "@phosphor-icons/react";
 
 export function ItemShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Item</h2>
       <div className="space-y-0.5 max-w-sm rounded-lg border border-border">
         <Item>

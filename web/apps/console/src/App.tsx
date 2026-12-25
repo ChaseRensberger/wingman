@@ -1,6 +1,12 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import WingmanIcon from "@/assets/icon-128.png";
+
+import {
+  NavigationMenu,
+  NavigationMenuList,
+  NavigationMenuItem,
+  NavigationMenuLink,
+} from "@wingman/core/components/core/navigation-menu";
 import { Button } from "@wingman/core/components/core/button";
 import { Badge } from "@wingman/core/components/core/badge";
 import {
@@ -51,11 +57,11 @@ function CurrentClientBadge({
   const label = client?.name ?? client?.id ?? "Client";
   return (
     <Badge
-      className="h-8 px-2.5 sm:h-9"
+      className="max-w-[32vw] truncate px-2.5 lg:max-w-48"
       variant={variant}
       title={client ? `Current Wingman client: ${client.id}` : "Current Wingman client"}
     >
-      Client: {label}
+      <span className="truncate">Client: {label}</span>
     </Badge>
   );
 }
@@ -79,17 +85,21 @@ function NavLink({
   const isActive = location.pathname === to || location.pathname.startsWith(to + "/");
 
   return (
-    <Button
-      render={<Link to={to} search={to === "/sessions" ? { workspace } : {}} />}
-      nativeButton={false}
-      variant={isActive ? "default" : "outline"}
-      size="lg"
-      className={cn("gap-2 text-xs", !isActive && "text-muted-foreground", className)}
-      onClick={onNavigate}
-    >
-      <Icon size={16} />
-      {label}
-    </Button>
+    <NavigationMenuItem>
+      <NavigationMenuLink
+        render={<Link to={to} search={to === "/sessions" ? { workspace } : {}} />}
+        active={isActive}
+        className={cn(
+          "inline-flex min-h-9 items-center gap-1.5 rounded-sm px-2.5 text-sm font-medium hover:bg-accent hover:text-accent-foreground pointer-coarse:min-h-11",
+          isActive && "bg-accent text-accent-foreground [&_svg]:text-link",
+          className,
+        )}
+        onClick={onNavigate}
+      >
+        <Icon size={16} />
+        {label}
+      </NavigationMenuLink>
+    </NavigationMenuItem>
   );
 }
 
@@ -104,9 +114,6 @@ export default function App() {
   const { revision, hasConnected } = useDaemonConnection();
   const client = useCurrentClient(hasConnected, revision);
   const isSessionDetail = /^\/sessions\/[^/]+$/.test(location.pathname);
-  const activeNavItem = navItems.find(
-    ({ to }) => location.pathname === to || location.pathname.startsWith(to + "/"),
-  );
 
   return (
     <div
@@ -120,10 +127,9 @@ export default function App() {
       <DaemonConnectionBanner />
       {!isSessionDetail && (
         <>
-          <header className="flex items-center justify-between gap-4 border-b px-4 py-3 sm:hidden">
+          <header className="flex items-center justify-between gap-4 border-b px-4 py-3 lg:hidden">
             <Link to="/" className="flex items-center gap-3">
-              <img src={WingmanIcon} className="size-8" alt="Wingman logo" />
-              <span className="text-sm font-medium">{activeNavItem?.label ?? "Wingman"}</span>
+              <span className="font-semibold tracking-[0.25em]">WINGMAN</span>
             </Link>
             <div className="flex items-center gap-2">
               <CurrentClientBadge client={client} variant="secondary" />
@@ -139,33 +145,39 @@ export default function App() {
                   <SheetHeader>
                     <SheetTitle>Navigation</SheetTitle>
                   </SheetHeader>
-                  <nav className="flex flex-col gap-2">
-                    {navItems.map((item) => (
-                      <NavLink
-                        key={item.to}
-                        {...item}
-                        workspace={workspace}
-                        className="w-full justify-start text-sm"
-                        onNavigate={() => setNavigationOpen(false)}
-                      />
-                    ))}
-                  </nav>
+                  <NavigationMenu aria-label="Console" orientation="vertical">
+                    <NavigationMenuList className="flex-col items-stretch gap-2">
+                      {navItems.map((item) => (
+                        <NavLink
+                          key={item.to}
+                          {...item}
+                          workspace={workspace}
+                          className="w-full justify-start text-sm"
+                          onNavigate={() => setNavigationOpen(false)}
+                        />
+                      ))}
+                    </NavigationMenuList>
+                  </NavigationMenu>
                 </SheetContent>
               </Sheet>
             </div>
           </header>
-          <header className="hidden items-center justify-between gap-4 border-b px-4 py-3 sm:flex">
-            <div className="flex items-center gap-5">
-              <Link to="/">
-                <img src={WingmanIcon} className="size-8" alt="Wingman logo" />
-              </Link>
-              <nav className="flex items-center gap-3 text-xs text-muted-foreground">
-                {navItems.map((item) => (
-                  <NavLink key={item.to} {...item} workspace={workspace} />
-                ))}
-              </nav>
+          <header className="hidden border-b lg:block">
+            <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-8 py-4">
+              <div className="flex items-center gap-5">
+                <Link to="/">
+                  <span className="font-semibold tracking-[0.25em]">WINGMAN</span>
+                </Link>
+                <NavigationMenu aria-label="Console">
+                  <NavigationMenuList>
+                    {navItems.map((item) => (
+                      <NavLink key={item.to} {...item} workspace={workspace} />
+                    ))}
+                  </NavigationMenuList>
+                </NavigationMenu>
+              </div>
+              <CurrentClientBadge client={client} variant="ghost" />
             </div>
-            <CurrentClientBadge client={client} variant="ghost" />
           </header>
         </>
       )}

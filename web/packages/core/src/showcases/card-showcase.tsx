@@ -11,10 +11,10 @@ import { Button } from "#components/core/button";
 
 export function CardShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Card</h2>
       <div className="flex flex-wrap gap-4">
-        <Card className="w-80">
+        <Card className="w-full max-w-sm">
           <CardHeader>
             <CardTitle>Team Subscription</CardTitle>
             <CardDescription>Manage your team plan and billing.</CardDescription>
@@ -40,7 +40,7 @@ export function CardShowcase() {
           </CardFooter>
         </Card>
 
-        <Card className="w-80" size="sm">
+        <Card className="w-full max-w-sm" size="sm">
           <CardHeader>
             <CardTitle>Quick Stats</CardTitle>
             <CardDescription>Last 30 days</CardDescription>

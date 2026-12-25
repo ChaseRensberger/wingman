@@ -11,12 +11,12 @@ import {
 
 export function SelectShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Select</h2>
       <div className="space-y-4">
         <div className="flex flex-wrap gap-4">
           <Select>
-            <SelectTrigger className="w-48">
+            <SelectTrigger className="w-48" aria-label="Fruit">
               <SelectValue placeholder="Select a fruit" />
             </SelectTrigger>
             <SelectContent>
@@ -31,7 +31,7 @@ export function SelectShowcase() {
           </Select>
 
           <Select disabled>
-            <SelectTrigger className="w-48">
+            <SelectTrigger className="w-48" aria-label="Unavailable fruit">
               <SelectValue placeholder="Disabled" />
             </SelectTrigger>
             <SelectContent>
@@ -43,7 +43,7 @@ export function SelectShowcase() {
         </div>
 
         <Select>
-          <SelectTrigger className="w-48">
+          <SelectTrigger className="w-48" aria-label="Timezone">
             <SelectValue placeholder="Select a timezone" />
           </SelectTrigger>
           <SelectContent>

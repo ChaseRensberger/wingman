@@ -13,7 +13,7 @@ import {
 
 export function TypographyShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Typography</h2>
       <div className="space-y-4 max-w-lg">
         <TypographyH1>Heading 1</TypographyH1>

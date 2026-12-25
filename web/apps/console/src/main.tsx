@@ -1,3 +1,4 @@
+import { IconContext } from "@phosphor-icons/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -14,16 +15,18 @@ import { queryClient } from "./lib/query-client";
 async function main() {
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
-      <ThemeProvider>
-        <ToastProvider toastManager={toastManager}>
-          <QueryClientProvider client={queryClient}>
-            <DaemonConnectionProvider>
-              <RouterProvider router={router} />
-            </DaemonConnectionProvider>
-          </QueryClientProvider>
-          <AppToaster />
-        </ToastProvider>
-      </ThemeProvider>
+      <IconContext.Provider value={{ "aria-hidden": true, size: 16, weight: "regular" }}>
+        <ThemeProvider>
+          <ToastProvider toastManager={toastManager}>
+            <QueryClientProvider client={queryClient}>
+              <DaemonConnectionProvider>
+                <RouterProvider router={router} />
+              </DaemonConnectionProvider>
+            </QueryClientProvider>
+            <AppToaster />
+          </ToastProvider>
+        </ThemeProvider>
+      </IconContext.Provider>
     </StrictMode>,
   );
 }

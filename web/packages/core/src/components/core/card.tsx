@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "#lib/utils";
 
 const cardVariants = cva(
-  "bg-card text-card-foreground flex flex-col gap-(--card-spacing) rounded-[var(--radius)] border py-(--card-spacing) shadow-sm",
+  "bg-card text-card-foreground flex min-w-0 flex-col gap-(--card-spacing) rounded-[var(--radius)] border py-(--card-spacing)",
   {
     variants: {
       size: {
@@ -31,7 +31,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-header"
       className={cn(
-        "grid grid-cols-[1fr_auto] items-start gap-1.5 px-(--card-spacing) has-[data-slot=card-action]:grid-cols-[1fr_auto]",
+        "grid grid-cols-[minmax(0,1fr)] items-start gap-1.5 px-(--card-spacing) has-[data-slot=card-action]:grid-cols-[minmax(0,1fr)_auto]",
         className,
       )}
       {...props}
@@ -43,7 +43,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-title"
-      className={cn("text-base font-semibold leading-none", className)}
+      className={cn("text-base font-semibold leading-6", className)}
       {...props}
     />
   );

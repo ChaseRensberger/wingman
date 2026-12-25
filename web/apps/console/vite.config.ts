@@ -63,8 +63,8 @@ export default defineConfig({
         start_url: "/console/",
         scope: "/console/",
         display: "standalone",
-        theme_color: "#18181b",
-        background_color: "#18181b",
+        theme_color: "#090909",
+        background_color: "#090909",
         icons: [
           { src: "icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "icon-512.png", sizes: "512x512", type: "image/png" },

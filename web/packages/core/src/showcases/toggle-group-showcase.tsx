@@ -3,11 +3,11 @@ import { ToggleGroup, ToggleGroupItem } from "#components/core/toggle-group";
 
 export function ToggleGroupShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Toggle Group</h2>
       <div className="space-y-4">
         <div className="flex flex-wrap gap-3">
-          <ToggleGroup>
+          <ToggleGroup aria-label="Text formatting">
             <ToggleGroupItem value="bold" aria-label="Bold">
               <TextB />
             </ToggleGroupItem>
@@ -20,7 +20,7 @@ export function ToggleGroupShowcase() {
           </ToggleGroup>
         </div>
         <div className="flex flex-wrap gap-3">
-          <ToggleGroup>
+          <ToggleGroup aria-label="Text formatting with labels">
             <ToggleGroupItem value="bold" variant="outline" aria-label="Bold">
               <TextB /> Bold
             </ToggleGroupItem>
@@ -33,7 +33,7 @@ export function ToggleGroupShowcase() {
           </ToggleGroup>
         </div>
         <div className="flex flex-wrap gap-3">
-          <ToggleGroup>
+          <ToggleGroup aria-label="Control size">
             <ToggleGroupItem value="sm" size="sm">
               Small
             </ToggleGroupItem>
@@ -46,8 +46,8 @@ export function ToggleGroupShowcase() {
           </ToggleGroup>
         </div>
         <div className="flex flex-wrap gap-3">
-          <ToggleGroup disabled>
-            <ToggleGroupItem value="bold" aria-label="Bold">
+          <ToggleGroup disabled aria-label="Unavailable formatting">
+            <ToggleGroupItem value="bold">
               <TextB /> Disabled
             </ToggleGroupItem>
           </ToggleGroup>

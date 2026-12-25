@@ -16,7 +16,7 @@ import { Button } from "#components/core/button";
 
 export function DropdownMenuShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Dropdown Menu</h2>
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button variant="outline">Open</Button>} />

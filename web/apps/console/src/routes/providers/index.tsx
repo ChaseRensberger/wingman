@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Input } from "@wingman/core/components/core/input";
@@ -60,7 +60,7 @@ function ProvidersPage() {
   });
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-10">
       <div className="mb-4 flex flex-col gap-4">
         <div>
           <PageBreadcrumb items={[{ label: "Providers" }]} />
@@ -82,6 +82,7 @@ function ProvidersPage() {
       </div>
 
       <Input
+        aria-label="Filter providers"
         placeholder="Filter providers..."
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
@@ -90,7 +91,7 @@ function ProvidersPage() {
 
       {loading ? (
         <div className="flex items-center gap-3 py-8 text-sm text-muted-foreground">
-          <Spinner size={24} />
+          <Spinner className="[&_svg]:size-6" />
           <span>Loading...</span>
         </div>
       ) : (
@@ -115,12 +116,19 @@ function ProvidersPage() {
                   }
                 >
                   <TableCell>
-                    <div className="font-medium">{provider.name}</div>
+                    <Link
+                      to="/providers/$providerId"
+                      params={{ providerId: provider.id }}
+                      onClick={(event) => event.stopPropagation()}
+                      className="rounded-sm font-medium hover:underline focus-visible:-outline-offset-2"
+                    >
+                      {provider.name}
+                    </Link>
                     <div className="text-xs text-muted-foreground">{provider.id}</div>
                   </TableCell>
                   <TableCell>
                     <Badge
-                      variant={authStatusLabel(provider) === "Configured" ? "default" : "secondary"}
+                      variant={authStatusLabel(provider) === "Configured" ? "success" : "secondary"}
                     >
                       {authStatusLabel(provider)}
                     </Badge>

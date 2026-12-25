@@ -2,11 +2,11 @@ import { Spinner } from "#components/core/spinner";
 
 export function SpinnerShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Spinner</h2>
-      <div className="flex flex-wrap gap-4 items-center">
-        <Spinner size={20} />
-        <Spinner size={36} label="Responding" />
+      <div className="flex items-center gap-3">
+        <Spinner />
+        <span>Loading results</span>
       </div>
     </section>
   );

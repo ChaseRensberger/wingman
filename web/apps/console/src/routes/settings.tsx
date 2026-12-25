@@ -19,7 +19,7 @@ function SettingsPage() {
   const [displayName, setDisplayNameInput] = useState(getDisplayName());
   const connection = useDaemonConnection();
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6">
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-8 sm:py-10">
       <div className="mb-4">
         <PageBreadcrumb items={[{ label: "Settings" }]} />
       </div>
@@ -27,11 +27,12 @@ function SettingsPage() {
         <Card size="sm">
           <CardContent>
             <dl className="flex items-center justify-between gap-4 text-sm">
-              <dt className="font-bold">Wingman Version</dt>
+              <dt className="font-semibold">Wingman Version</dt>
               <dd className="font-mono text-muted-foreground">{connection.version ?? "Unknown"}</dd>
             </dl>
           </CardContent>
         </Card>
+        <ThemePreviewSwitcher />
         <ClientManagement />
         <PwaSettings />
         <Card size="sm">
@@ -46,6 +47,7 @@ function SettingsPage() {
                 setDisplayNameInput(event.target.value);
                 setDisplayName(event.target.value);
               }}
+              aria-label="Console display name"
               placeholder="Your name"
             />
             <p className="text-sm text-muted-foreground">
@@ -53,7 +55,6 @@ function SettingsPage() {
             </p>
           </CardContent>
         </Card>
-        <ThemePreviewSwitcher />
       </div>
     </div>
   );
@@ -98,15 +99,18 @@ function ClientManagement() {
             <Input
               value={clientID}
               onChange={(event) => setClientID(event.target.value)}
+              aria-label="Client ID"
               placeholder="Client ID (cli_reference)"
             />
             <Input
               value={clientName}
               onChange={(event) => setClientName(event.target.value)}
+              aria-label="Display name"
               placeholder="Display name"
             />
             <Button
               size="sm"
+              aria-busy={createClient.isPending}
               disabled={createClient.isPending || !clientID.trim() || !clientName.trim()}
               onClick={submitClient}
             >

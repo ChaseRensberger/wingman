@@ -213,9 +213,9 @@ test("running compaction replaces the generic responding indicator", () => {
       },
     }),
   );
-  expect(markup).toContain('aria-label="Compaction running"');
-  expect(markup).not.toContain('aria-label="Responding"');
-  expect(markup.match(/data-hexwave=""/g)).toHaveLength(1);
+  expect(markup).toContain(">Compaction running</span>");
+  expect(markup).not.toContain(">Responding</span>");
+  expect(markup.match(/data-slot="spinner"/g)).toHaveLength(1);
 });
 
 test("directory approval shows its action, scope, and session lifetime", () => {

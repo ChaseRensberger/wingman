@@ -33,22 +33,27 @@ export function SidebarShowcase() {
   const [open, setOpen] = useState(true);
 
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Sidebar</h2>
       <div className="rounded-lg border overflow-hidden h-72">
-        <SidebarProvider open={open} onOpenChange={setOpen}>
-          <Sidebar>
+        <SidebarProvider open={open} onOpenChange={setOpen} className="h-full">
+          <Sidebar aria-label="Example sidebar">
             <SidebarHeader>
               <SidebarTrigger>
                 <SidebarSimpleIcon className="size-4" />
               </SidebarTrigger>
-              {open && <span className="font-semibold text-sm">WingUI</span>}
+              {open && <span className="font-semibold text-sm">Rensberger</span>}
             </SidebarHeader>
             <SidebarContent>
               <SidebarGroup>
                 <SidebarGroupLabel>Navigation</SidebarGroupLabel>
                 {navItems.map((item) => (
-                  <SidebarItem key={item.label} active={item.active}>
+                  <SidebarItem
+                    key={item.label}
+                    active={item.active}
+                    href="#sidebar"
+                    aria-label={item.label}
+                  >
                     <SidebarItemIcon>
                       <item.icon />
                     </SidebarItemIcon>
@@ -58,7 +63,7 @@ export function SidebarShowcase() {
               </SidebarGroup>
             </SidebarContent>
             <SidebarFooter>
-              <SidebarItem>
+              <SidebarItem href="#sidebar" aria-label="Settings">
                 <SidebarItemIcon>
                   <GearIcon />
                 </SidebarItemIcon>
@@ -67,8 +72,8 @@ export function SidebarShowcase() {
             </SidebarFooter>
           </Sidebar>
           <SidebarInset>
-            <div className="flex items-center justify-center h-full text-sm text-muted-foreground">
-              Main content area
+            <div className="flex h-full items-center justify-center p-4 text-sm text-muted-foreground">
+              Content
             </div>
           </SidebarInset>
         </SidebarProvider>

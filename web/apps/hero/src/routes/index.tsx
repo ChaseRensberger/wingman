@@ -1,9 +1,18 @@
+import {
+  TypographyH1,
+  TypographyH2,
+  TypographyH3,
+  TypographyLead,
+  TypographyMuted,
+} from "@wingman/core/components/core/typography";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import {
   CheckIcon,
   CopyIcon,
   GraphIcon,
+  GithubLogoIcon,
+  BookOpenIcon,
   PuzzlePieceIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
@@ -11,11 +20,11 @@ import {
   WarningCircleIcon,
   WaveformIcon,
 } from "@phosphor-icons/react";
-import { Button } from "@wingman/core/components/core/button";
+import { Button, buttonVariants } from "@wingman/core/components/core/button";
+import { cn } from "@wingman/core/lib/utils";
 import { Card } from "@wingman/core/components/core/card";
 import { Markdown } from "@wingman/core/components/core/markdown";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@wingman/core/components/core/tabs";
-import WingmanIcon from "../assets/WingmanBlue.png";
 import { ASCIILOGO } from "../components/ascii-logo";
 import { LatestRelease } from "../components/latest-release";
 
@@ -24,7 +33,22 @@ export const Route = createFileRoute("/")({
 });
 
 function RouteComponent() {
-  return <Hero />;
+  return (
+    <>
+      <Hero />
+      <footer className="px-4 py-8 text-center text-sm text-muted-foreground">
+        Built by{" "}
+        <a
+          href="https://rensberger.xyz/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-link underline underline-offset-4"
+        >
+          Rensberger
+        </a>
+      </footer>
+    </>
+  );
 }
 
 const SERVER_COMMAND = "curl -fsSL https://wingman.actor/install | bash";
@@ -134,7 +158,7 @@ function CopyCommand({ command, label }: { command: string; label: string }) {
     <div className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[5rem_1fr_auto] sm:px-5">
       <span className="font-mono text-xs text-muted-foreground">{label}</span>
       <code className="col-start-1 min-w-0 text-xs [overflow-wrap:anywhere] sm:col-start-2 sm:text-sm">
-        <span aria-hidden="true" className="mr-2 select-none text-primary">
+        <span aria-hidden="true" className="mr-2 select-none text-link">
           $
         </span>
         {command}
@@ -146,11 +170,7 @@ function CopyCommand({ command, label }: { command: string; label: string }) {
         className="col-start-2 row-span-2 row-start-1 text-muted-foreground sm:col-start-3 sm:row-span-1"
         aria-label={`Copy ${label.toLowerCase()} command`}
       >
-        {copied ? (
-          <CheckIcon className="size-4 text-green-500" weight="bold" />
-        ) : (
-          <CopyIcon className="size-4" />
-        )}
+        {copied ? <CheckIcon className="size-4 text-success" /> : <CopyIcon className="size-4" />}
       </Button>
     </div>
   );
@@ -160,49 +180,41 @@ function InstallSection() {
   return (
     <div className="mx-auto mt-10 max-w-2xl space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-mono text-xs uppercase tracking-widest">Quickstart</p>
+        <p className="font-mono text-xs uppercase tracking-widest">Start Here</p>
         <LatestRelease />
       </div>
-      <div className="divide-y rounded-lg border bg-card shadow-sm">
+      <Card className="gap-0 divide-y p-0">
         <CopyCommand label="Install" command={SERVER_COMMAND} />
         <CopyCommand label="Start" command={ENABLE_COMMAND} />
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-        <p className="text-muted-foreground">
-          Linux with systemd or macOS with launchd · x86_64 and ARM64
-        </p>
-        <a
-          className="font-medium text-primary hover:underline"
-          href={`${DOCS_URL}/start-here/quickstart/#connect-a-provider`}
-        >
-          Connect a provider →
-        </a>
-      </div>
+      </Card>
+      <p className="text-sm text-muted-foreground">
+        Linux with systemd or macOS with launchd · x86_64 and ARM64
+      </p>
     </div>
   );
 }
 
 function SectionHeader({ title, markerId }: { title: string; markerId: string }) {
   return (
-    <h2 className="mb-5 flex items-center gap-4 text-2xl font-semibold tracking-tight sm:text-3xl">
-      <span aria-hidden="true" className="font-mono text-xs tracking-wide text-primary">
+    <TypographyH2 className="mb-5 flex items-center gap-4">
+      <span aria-hidden="true" className="font-mono text-xs tracking-wide text-link">
         [{markerId}]
       </span>
       {title}
-    </h2>
+    </TypographyH2>
   );
 }
 
 function FeaturesSection() {
   return (
-    <section className="px-6 py-8 border-b space-y-4 sm:px-12">
+    <section className="px-6 py-8 space-y-4 sm:px-12">
       <SectionHeader title="Features" markerId="01" />
       <div className="grid gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-2 lg:grid-cols-3">
         {FEATURES.map((feature) => (
-          <div key={feature.title} className="bg-background p-6">
-            <feature.icon aria-hidden="true" className="mb-5 size-6 text-primary" />
-            <h3 className="mb-1 font-semibold">{feature.title}</h3>
-            <p className="text-sm leading-relaxed text-muted-foreground">{feature.description}</p>
+          <div key={feature.title} className="bg-background p-4">
+            <feature.icon aria-hidden="true" className="mb-3 size-5 text-link" />
+            <TypographyH3 className="mb-1 break-words">{feature.title}</TypographyH3>
+            <TypographyMuted>{feature.description}</TypographyMuted>
           </div>
         ))}
       </div>
@@ -212,7 +224,7 @@ function FeaturesSection() {
 
 function DurableExecutionSection() {
   return (
-    <section className="px-6 py-8 border-b space-y-4 sm:px-12">
+    <section className="px-6 py-8 space-y-4 sm:px-12">
       <SectionHeader title="Durable execution" markerId="02" />
       <p className="max-w-3xl text-sm text-muted-foreground">
         Saved sessions keep work running after a client disconnects. After a server restart, queued
@@ -223,7 +235,7 @@ function DurableExecutionSection() {
           <div className="flex items-center justify-between border-b px-5 py-3 font-mono text-muted-foreground">
             <span>Example run</span>
             <span className="flex items-center gap-1 text-success">
-              <CheckIcon weight="bold" />
+              <CheckIcon />
               Completed
             </span>
           </div>
@@ -244,14 +256,14 @@ function DurableExecutionSection() {
           </div>
         </Card>
         <div className="space-y-4 py-4 lg:p-6">
-          <h3 className="font-semibold">After a restart</h3>
+          <TypographyH3>After a restart</TypographyH3>
           <ul className="space-y-3 text-sm text-muted-foreground">
             <li className="flex gap-2">
-              <CheckIcon className="mt-1 shrink-0 text-primary" />
+              <CheckIcon className="mt-1 shrink-0 text-link" />
               <span>Queued runs continue.</span>
             </li>
             <li className="flex gap-2">
-              <CheckIcon className="mt-1 shrink-0 text-primary" />
+              <CheckIcon className="mt-1 shrink-0 text-link" />
               <span>Saved results are reused. Eligible interrupted calls can run again.</span>
             </li>
             <li className="flex gap-2">
@@ -281,7 +293,7 @@ function ExecutionRow({
   return (
     <div className="relative flex gap-4 text-sm not-last:before:absolute not-last:before:top-6 not-last:before:-bottom-5 not-last:before:left-3 not-last:before:border-l">
       <div
-        className={`flex size-6 shrink-0 items-center justify-center rounded-full border font-mono text-[0.625rem] ${active ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground"}`}
+        className={`flex size-6 shrink-0 items-center justify-center rounded-sm border font-mono text-xs tabular-nums ${active ? "border-primary bg-primary/10 text-link" : "text-muted-foreground"}`}
       >
         {state}
       </div>
@@ -295,14 +307,14 @@ function ExecutionRow({
 
 function ConnectSection() {
   return (
-    <section className="px-6 py-8 border-b space-y-4 sm:px-12">
+    <section className="px-6 py-8 space-y-4 sm:px-12">
       <SectionHeader title="Start building" markerId="03" />
       <p className="text-sm text-muted-foreground">
         Create a session on your running Wingman server. The CLI and Go examples use the local
         service credentials automatically.
       </p>
       <Tabs defaultValue="wingman-cli">
-        <TabsList className="mb-3">
+        <TabsList aria-label="Client examples" className="mb-3">
           <TabsTrigger value="wingman-cli">CLI</TabsTrigger>
           <TabsTrigger value="http">HTTP</TabsTrigger>
           <TabsTrigger value="typescript">TypeScript</TabsTrigger>
@@ -313,7 +325,7 @@ function ConnectSection() {
             <Markdown>{WINGMAN_API_EXAMPLE}</Markdown>
             <a
               href={`${DOCS_URL}/reference/cli/#api-command`}
-              className="text-sm text-primary underline-offset-4 hover:underline"
+              className="text-sm text-link underline underline-offset-4"
             >
               Read the docs -&gt;
             </a>
@@ -324,7 +336,7 @@ function ConnectSection() {
             <p className="text-sm text-muted-foreground">
               <a
                 href={`${DOCS_URL}/concepts/authentication#direct-http-requests`}
-                className="text-primary underline-offset-4 hover:underline"
+                className="text-link underline underline-offset-4"
               >
                 Load your server URL and credentials
               </a>{" "}
@@ -333,7 +345,7 @@ function ConnectSection() {
             <Markdown>{HTTP_API_EXAMPLE}</Markdown>
             <a
               href={`${DOCS_URL}/build-clients/http-api-basics`}
-              className="text-sm text-primary underline-offset-4 hover:underline"
+              className="text-sm text-link underline underline-offset-4"
             >
               Read the docs -&gt;
             </a>
@@ -347,7 +359,7 @@ function ConnectSection() {
               <code>WINGMAN_PASSWORD</code> in your Node.js or Bun environment. The{" "}
               <a
                 href={`${DOCS_URL}/build-clients/typescript-sdk#connect`}
-                className="text-primary underline-offset-4 hover:underline"
+                className="text-link underline underline-offset-4"
               >
                 SDK connection guide
               </a>{" "}
@@ -356,14 +368,14 @@ function ConnectSection() {
             <Markdown>{TYPESCRIPT_SDK_EXAMPLE}</Markdown>
             <a
               href={`https://www.npmjs.com/package/@wingman-actor/client`}
-              className="text-sm text-primary underline-offset-4 hover:underline"
+              className="text-sm text-link underline underline-offset-4"
             >
               NPM Package -&gt;
             </a>
             <br />
             <a
               href={`${DOCS_URL}/build-clients/typescript-sdk`}
-              className="text-sm text-primary underline-offset-4 hover:underline"
+              className="text-sm text-link underline underline-offset-4"
             >
               Read the docs -&gt;
             </a>
@@ -379,14 +391,14 @@ function ConnectSection() {
 
             <a
               href={`https://pkg.go.dev/github.com/chaserensberger/wingman/client`}
-              className="text-sm text-primary underline-offset-4 hover:underline"
+              className="text-sm text-link underline underline-offset-4"
             >
               Go Package -&gt;
             </a>
             <br />
             <a
               href={`${DOCS_URL}/build-clients/go-sdk`}
-              className="text-sm text-primary underline-offset-4 hover:underline"
+              className="text-sm text-link underline underline-offset-4"
             >
               Read the docs -&gt;
             </a>
@@ -459,53 +471,44 @@ function ComingSoonSection() {
 	);
 } */
 
-function NavLink(navItem: { name: string; url: string }) {
-  return (
-    <a
-      href={navItem.url}
-      className="text-muted-foreground hover:text-foreground transition-colors hover:underline hover:underline-offset-4"
-    >
-      {navItem.name}
-    </a>
-  );
-}
-
 function Hero() {
   return (
-    <main className="hero-page mx-auto min-h-screen max-w-6xl border-x">
-      <nav className="sticky-header-glass sticky top-0 z-50 flex items-center justify-between border-b px-5 py-3 sm:px-12">
-        <a href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-          <img src={WingmanIcon} alt="" className="size-9" />
-          Wingman
-        </a>
-        <div className="flex items-center gap-5 text-sm font-medium sm:gap-8">
-          <NavLink name="GitHub" url={GITHUB_URL} />
-          <NavLink name="Docs" url={DOCS_URL} />
-        </div>
-      </nav>
-      <section className="hero-intro relative isolate border-b pb-9 pt-14 sm:pt-20 sm:pb-12">
+    <main className="hero-page mx-auto min-h-screen max-w-6xl">
+      <section className="hero-intro pb-9 pt-14 sm:pt-20 sm:pb-12">
         <div aria-hidden="true" className="text-[min(2.2vw,1.05rem)]">
           <ASCIILOGO />
         </div>
-        <div className="px-5 sm:px-12">
-          <h1 className="mt-7 text-center text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+        <div className="px-4 sm:px-8">
+          <TypographyH1 className="mt-7 text-center text-balance">
             <span className="sr-only">Wingman: </span>An open-source, general-purpose agent harness
-          </h1>
-          <p className="mx-auto mt-4 max-w-xl text-center leading-relaxed text-pretty text-muted-foreground sm:text-lg">
+          </TypographyH1>
+          <TypographyLead className="mx-auto mt-4 max-w-xl text-center text-pretty">
             Run agents on your machine or server. One binary includes the CLI, web Console, and HTTP
             API. Connect your own application or embed Wingman in Go.
-          </p>
-          <aside className="mx-auto mt-8 flex max-w-2xl items-center gap-3 rounded-lg border border-warning/50 bg-warning/10 px-5 py-4">
-            <WarningCircleIcon
-              aria-hidden="true"
-              weight="fill"
-              className="size-6 shrink-0 text-warning"
-            />
-            <div>
-              <strong>Wingman is not production ready.</strong>
-              <p className="text-sm">APIs and data models may change between releases.</p>
-            </div>
-          </aside>
+          </TypographyLead>
+          <nav
+            aria-label="Wingman resources"
+            className="mt-6 grid grid-cols-2 gap-2 sm:flex sm:justify-center"
+          >
+            {[
+              { label: "GitHub", href: GITHUB_URL, Icon: GithubLogoIcon },
+              { label: "Docs", href: DOCS_URL, Icon: BookOpenIcon },
+            ].map(({ label, href, Icon }) => (
+              <a
+                key={label}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  buttonVariants({ variant: "outline" }),
+                  "max-lg:min-h-11 pointer-coarse:min-h-11",
+                )}
+              >
+                <Icon data-icon="inline-start" size={16} aria-hidden="true" />
+                {label}
+              </a>
+            ))}
+          </nav>
           <InstallSection />
         </div>
       </section>

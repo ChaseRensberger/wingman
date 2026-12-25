@@ -10,7 +10,7 @@ import {
 
 export function SliderShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Slider</h2>
       <div className="space-y-6 max-w-sm">
         <Slider defaultValue={[33]} max={100} step={1}>

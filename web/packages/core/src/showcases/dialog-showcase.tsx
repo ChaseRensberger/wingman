@@ -12,7 +12,7 @@ import { Button } from "#components/core/button";
 
 export function DialogShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Dialog</h2>
       <div className="flex flex-wrap gap-3">
         <Dialog>
@@ -26,7 +26,7 @@ export function DialogShowcase() {
             </DialogHeader>
             <DialogFooter>
               <DialogClose render={<Button variant="outline">Cancel</Button>} />
-              <Button>Save changes</Button>
+              <DialogClose render={<Button>Save changes</Button>} />
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -41,7 +41,7 @@ export function DialogShowcase() {
             </DialogHeader>
             <DialogFooter>
               <DialogClose render={<Button variant="outline">Cancel</Button>} />
-              <Button>Confirm</Button>
+              <DialogClose render={<Button>Confirm</Button>} />
             </DialogFooter>
           </DialogContent>
         </Dialog>

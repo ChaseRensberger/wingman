@@ -36,9 +36,9 @@ export function ExplorationGroup({
           }}
         >
           {active ? (
-            <Spinner size={16} className="size-4 shrink-0" label="Exploring" />
+            <Spinner className="size-4 shrink-0" label="Exploring" />
           ) : (
-            <ArrowRightIcon aria-hidden="true" className="size-4 shrink-0" weight="bold" />
+            <ArrowRightIcon aria-hidden="true" className="size-4 shrink-0" />
           )}
           <span className="transition-colors group-hover/exploration:text-foreground">
             {explorationSummary(tools)}

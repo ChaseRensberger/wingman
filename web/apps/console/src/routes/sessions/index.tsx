@@ -1,6 +1,7 @@
+import { Empty, EmptyDescription } from "@wingman/core/components/core/empty";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "@tanstack/react-form";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import {
@@ -320,35 +321,36 @@ function SessionsPage() {
     ) ?? [];
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-10">
       <div className="mb-4">
         <PageBreadcrumb items={[{ label: "Sessions" }]} />
       </div>
 
       {loading ? (
         <div className="flex items-center gap-3 py-8 text-sm text-muted-foreground">
-          <Spinner size={24} />
+          <Spinner className="[&_svg]:size-6" />
           <span>Loading...</span>
         </div>
       ) : (
         <div className="space-y-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 items-center gap-1">
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     render={
                       <Button
                         variant="outline"
-                        className="h-10 justify-between gap-2 px-3 font-mono uppercase tracking-[0.16em] text-muted-foreground"
+                        className="h-10 min-w-0 shrink gap-2 px-3 text-muted-foreground"
                       />
                     }
                   >
-                    <span className="text-xs">Workspace</span>
+                    <FolderIcon />
+                    <span className="hidden sm:inline">Workspace</span>
                     {selectedWorkspace ? (
-                      <span className="flex items-center gap-2 normal-case tracking-normal text-foreground">
+                      <span className="flex min-w-0 items-center gap-2 text-foreground">
                         <span className={cn("size-2 rounded-sm", selectedWorkspaceColor)} />
-                        {selectedWorkspace.name}
+                        <span className="truncate">{selectedWorkspace.name}</span>
                       </span>
                     ) : workspaceFilter === "none" ? (
                       <span className="normal-case tracking-normal text-foreground">None</span>
@@ -356,9 +358,10 @@ function SessionsPage() {
                       <span className="normal-case tracking-normal text-foreground">All</span>
                     )}
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent className="w-80 p-2" align="start">
+                  <DropdownMenuContent className="w-80 max-w-[calc(100vw-2rem)] p-2" align="start">
                     <Input
                       className="mb-2 h-9"
+                      aria-label="Filter workspaces"
                       placeholder="Filter workspaces..."
                       value={workspaceMenuFilter}
                       onChange={(e) => setWorkspaceMenuFilter(e.target.value)}
@@ -373,7 +376,7 @@ function SessionsPage() {
                       </span>
                       <span className="flex items-center gap-2 text-muted-foreground">
                         <span>{sessions.length}</span>
-                        {!workspaceFilter && <CheckIcon className="size-4 text-primary" />}
+                        {!workspaceFilter && <CheckIcon className="size-4 text-link" />}
                       </span>
                     </DropdownMenuItem>
                     <DropdownMenuItem
@@ -386,9 +389,7 @@ function SessionsPage() {
                       </span>
                       <span className="flex items-center gap-2 text-muted-foreground">
                         <span>{noWorkspaceCount}</span>
-                        {workspaceFilter === "none" && (
-                          <CheckIcon className="size-4 text-primary" />
-                        )}
+                        {workspaceFilter === "none" && <CheckIcon className="size-4 text-link" />}
                       </span>
                     </DropdownMenuItem>
                     {filteredWorkspaces.length > 0 && <DropdownMenuSeparator />}
@@ -412,7 +413,7 @@ function SessionsPage() {
                           <span className="flex items-center gap-2 text-muted-foreground">
                             <span>{workspaceCounts.get(workspace.id) ?? 0}</span>
                             {workspaceFilter === workspace.id && (
-                              <CheckIcon className="size-4 text-primary" />
+                              <CheckIcon className="size-4 text-link" />
                             )}
                           </span>
                         </DropdownMenuItem>
@@ -440,8 +441,9 @@ function SessionsPage() {
                 )}
               </div>
 
-              <Button className="h-10 px-5" onClick={handleCreate}>
-                New
+              <Button size="lg" onClick={handleCreate}>
+                <PlusIcon />
+                New session
               </Button>
             </div>
 
@@ -449,7 +451,8 @@ function SessionsPage() {
               <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 className="h-10 pl-9"
-                placeholder="Search sessions..."
+                aria-label="Search sessions"
+                placeholder="Search sessions…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -479,17 +482,17 @@ function SessionsPage() {
           )}
 
           {filteredSessions.length === 0 ? (
-            <Card size="sm" className="px-5 py-12 text-center text-sm text-muted-foreground">
-              No sessions found.
-            </Card>
+            <Empty className="rounded-md border bg-card">
+              <EmptyDescription>No sessions found.</EmptyDescription>
+            </Empty>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Title</TableHead>
-                  <TableHead>Workspace</TableHead>
+                  <TableHead className="hidden sm:table-cell">Workspace</TableHead>
                   <TableHead>Updated</TableHead>
-                  <TableHead>Workdir</TableHead>
+                  <TableHead className="hidden lg:table-cell">Directory</TableHead>
                   <TableHead className="w-0">
                     <span className="sr-only">Actions</span>
                   </TableHead>
@@ -509,14 +512,20 @@ function SessionsPage() {
                         navigate({ to: "/sessions/$sessionId", params: { sessionId: session.id } })
                       }
                     >
-                      <TableCell className="max-w-[320px] font-medium">
+                      <TableCell className="max-w-[42vw] font-medium sm:max-w-[320px]">
                         <span className="flex min-w-0 items-center gap-2">
                           {session.run_status === "running" && (
-                            <Spinner size={16} label="Running" className="shrink-0" />
+                            <Spinner label="Running" className="shrink-0" />
                           )}
-                          <span className="min-w-0 truncate" title={session.title || session.id}>
+                          <Link
+                            to="/sessions/$sessionId"
+                            params={{ sessionId: session.id }}
+                            onClick={(event) => event.stopPropagation()}
+                            className="min-w-0 truncate rounded-sm font-medium hover:underline focus-visible:-outline-offset-2"
+                            title={session.title || session.id}
+                          >
                             {session.title || session.id}
-                          </span>
+                          </Link>
                           {session.run_status === "queued" && (
                             <span className="shrink-0 text-xs font-normal text-muted-foreground">
                               Queued
@@ -524,7 +533,7 @@ function SessionsPage() {
                           )}
                         </span>
                       </TableCell>
-                      <TableCell className="max-w-[420px]">
+                      <TableCell className="hidden max-w-[420px] sm:table-cell">
                         {workspace ? (
                           <div className="flex min-w-0 items-center gap-2">
                             <span className={cn("size-2 rounded-sm", color)} />
@@ -537,7 +546,7 @@ function SessionsPage() {
                       <TableCell className="whitespace-nowrap text-muted-foreground">
                         {timeAgo(session.updated_at || session.created_at)}
                       </TableCell>
-                      <TableCell className="max-w-[320px] truncate text-muted-foreground">
+                      <TableCell className="hidden max-w-[320px] truncate text-muted-foreground lg:table-cell">
                         {session.work_dir || "-"}
                       </TableCell>
                       <TableCell className="w-0 text-right" onClick={(e) => e.stopPropagation()}>
@@ -617,9 +626,15 @@ function SessionsPage() {
                       onBlur={field.handleBlur}
                       onChange={(e) => field.handleChange(e.target.value)}
                       placeholder="e.g. Research project"
+                      aria-describedby={
+                        field.state.meta.errors.length ? "workspace-name-error" : undefined
+                      }
                       aria-invalid={field.state.meta.errors.length > 0}
                     />
-                    <FieldError errors={field.state.meta.errors as Array<{ message?: string }>} />
+                    <FieldError
+                      id="workspace-name-error"
+                      errors={field.state.meta.errors as Array<{ message?: string }>}
+                    />
                   </Field>
                 )}
               />
@@ -643,16 +658,24 @@ function SessionsPage() {
                         onBlur={field.handleBlur}
                         onChange={(e) => field.handleChange(e.target.value)}
                         placeholder="~/Projects/wingman"
+                        aria-describedby={
+                          field.state.meta.errors.length
+                            ? "workspace-directory-description workspace-directory-error"
+                            : "workspace-directory-description"
+                        }
                         aria-invalid={field.state.meta.errors.length > 0}
                       />
                       <Button type="button" variant="outline" onClick={openDirectoryPicker}>
                         Browse
                       </Button>
                     </div>
-                    <FieldDescription>
+                    <FieldDescription id="workspace-directory-description">
                       Optional. New sessions use this as their working directory.
                     </FieldDescription>
-                    <FieldError errors={field.state.meta.errors as Array<{ message?: string }>} />
+                    <FieldError
+                      id="workspace-directory-error"
+                      errors={field.state.meta.errors as Array<{ message?: string }>}
+                    />
                   </Field>
                 )}
               />
@@ -681,8 +704,8 @@ function SessionsPage() {
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={savingWorkspace}>
-                  {savingWorkspace ? "Saving..." : editingWorkspace ? "Save" : "Create"}
+                <Button type="submit" aria-busy={savingWorkspace} disabled={savingWorkspace}>
+                  {editingWorkspace ? "Save" : "Create"}
                 </Button>
               </div>
             </DialogFooter>
@@ -709,12 +732,14 @@ function SessionsPage() {
                     void loadDirectories(directoryPickerPath);
                   }
                 }}
+                aria-label="Directory path"
                 placeholder="~/Projects"
               />
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => void loadDirectories(directoryPickerPath)}
+                aria-busy={loadingDirectories}
                 disabled={loadingDirectories}
               >
                 Open
@@ -723,6 +748,7 @@ function SessionsPage() {
             <Input
               value={directoryFilter}
               onChange={(e) => setDirectoryFilter(e.target.value)}
+              aria-label="Filter directories"
               placeholder="Filter directories..."
             />
             {directoryPickerError ? (
@@ -730,9 +756,10 @@ function SessionsPage() {
             ) : null}
             <div className="max-h-80 overflow-y-auto rounded-md border">
               {directoryListing?.parent && (
-                <button
+                <Button
+                  variant="ghost"
                   type="button"
-                  className="flex min-h-10 w-full items-center gap-2 border-b px-3 text-left text-sm hover:bg-muted"
+                  className="h-auto min-h-10 w-full justify-start whitespace-normal break-all gap-2 border-b px-3 text-left text-sm hover:bg-muted"
                   onClick={() => {
                     setDirectoryFilter("");
                     void loadDirectories(directoryListing.parent!);
@@ -740,16 +767,17 @@ function SessionsPage() {
                 >
                   <CaretLeftIcon className="size-4" />
                   Parent directory
-                </button>
+                </Button>
               )}
               {loadingDirectories ? (
                 <p className="px-3 py-6 text-sm text-muted-foreground">Loading directories...</p>
               ) : visibleDirectories.length ? (
                 visibleDirectories.map((entry) => (
-                  <button
+                  <Button
+                    variant="ghost"
                     key={entry.path}
                     type="button"
-                    className="flex min-h-10 w-full items-center gap-2 px-3 text-left text-sm hover:bg-muted"
+                    className="h-auto min-h-10 w-full justify-start whitespace-normal break-all gap-2 px-3 text-left text-sm hover:bg-muted"
                     onClick={() => {
                       setDirectoryFilter("");
                       void loadDirectories(entry.path);
@@ -757,7 +785,7 @@ function SessionsPage() {
                   >
                     <FolderIcon className="size-4 text-muted-foreground" />
                     {entry.name}
-                  </button>
+                  </Button>
                 ))
               ) : (
                 <p className="px-3 py-6 text-sm text-muted-foreground">
@@ -823,9 +851,15 @@ function SessionsPage() {
                       value={field.state.value}
                       onBlur={field.handleBlur}
                       onChange={(e) => field.handleChange(e.target.value)}
+                      aria-describedby={
+                        field.state.meta.errors.length ? "session-name-error" : undefined
+                      }
                       aria-invalid={field.state.meta.errors.length > 0}
                     />
-                    <FieldError errors={field.state.meta.errors as Array<{ message?: string }>} />
+                    <FieldError
+                      id="session-name-error"
+                      errors={field.state.meta.errors as Array<{ message?: string }>}
+                    />
                   </Field>
                 )}
               />
@@ -845,12 +879,20 @@ function SessionsPage() {
                       value={field.state.value}
                       onBlur={field.handleBlur}
                       onChange={(e) => field.handleChange(e.target.value)}
+                      aria-describedby={
+                        field.state.meta.errors.length
+                          ? "session-directory-description session-directory-error"
+                          : "session-directory-description"
+                      }
                       aria-invalid={field.state.meta.errors.length > 0}
                     />
-                    <FieldDescription>
+                    <FieldDescription id="session-directory-description">
                       Clear this field to remove the working directory.
                     </FieldDescription>
-                    <FieldError errors={field.state.meta.errors as Array<{ message?: string }>} />
+                    <FieldError
+                      id="session-directory-error"
+                      errors={field.state.meta.errors as Array<{ message?: string }>}
+                    />
                   </Field>
                 )}
               />
@@ -864,8 +906,8 @@ function SessionsPage() {
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={savingSession}>
-                {savingSession ? "Saving..." : "Save changes"}
+              <Button type="submit" aria-busy={savingSession} disabled={savingSession}>
+                Save changes
               </Button>
             </DialogFooter>
           </form>
@@ -888,10 +930,11 @@ function SessionsPage() {
             <AlertDialogCancel disabled={!!deletingWorkspaceId}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
+              aria-busy={!!deletingWorkspaceId}
               disabled={!deleteWorkspace || !!deletingWorkspaceId}
               onClick={handleDeleteWorkspace}
             >
-              {deletingWorkspaceId ? "Deleting..." : "Delete"}
+              Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -913,10 +956,11 @@ function SessionsPage() {
             <AlertDialogCancel disabled={!!deletingSessionId}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
+              aria-busy={!!deletingSessionId}
               disabled={!deleteSession || !!deletingSessionId}
               onClick={handleDeleteSession}
             >
-              {deletingSessionId ? "Deleting..." : "Delete"}
+              Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

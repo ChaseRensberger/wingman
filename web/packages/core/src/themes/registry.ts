@@ -1,4 +1,4 @@
-export type ThemeID = "default" | "gruvbox" | "dracula" | "nord" | "rose-pine";
+export type ThemeID = "rensberger" | "default" | "gruvbox" | "dracula" | "nord" | "rose-pine";
 export type ColorMode = "light" | "dark" | "system";
 export type ResolvedColorMode = Exclude<ColorMode, "system">;
 
@@ -10,6 +10,12 @@ export type Theme = {
 };
 
 export const themes: readonly Theme[] = [
+  {
+    id: "rensberger",
+    label: "Rensberger",
+    modes: ["light", "dark"],
+    shiki: { light: "github-light", dark: "github-dark" },
+  },
   {
     id: "default",
     label: "WingTheme",

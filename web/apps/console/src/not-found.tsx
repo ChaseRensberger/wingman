@@ -14,7 +14,7 @@ export default function NotFoundPage() {
     <div className="flex flex-1 items-center justify-center">
       <Empty>
         <EmptyIcon>
-          <Warning weight="bold" />
+          <Warning />
         </EmptyIcon>
         <EmptyTitle>404 — Page not found</EmptyTitle>
         <EmptyDescription>

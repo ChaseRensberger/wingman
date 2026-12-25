@@ -12,7 +12,7 @@ function SelectTrigger({ className, children, ...props }: SelectPrimitive.Trigge
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        "flex h-9 w-full items-center justify-between gap-2 rounded-[var(--radius)] border border-input bg-background px-2.5 py-1 text-sm shadow-xs outline-none transition-[color,box-shadow] duration-150 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-disabled:pointer-events-none data-disabled:opacity-50 data-placeholder:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2",
+        "flex h-9 w-full items-center justify-between gap-2 rounded-[var(--radius)] border border-input bg-background px-2.5 py-1 text-sm outline-none transition-colors duration-150 focus-visible:border-ring aria-invalid:border-destructive data-disabled:pointer-events-none data-disabled:opacity-50 data-placeholder:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2",
         className,
       )}
       {...props}
@@ -51,7 +51,7 @@ function SelectContent({
         <SelectPrimitive.Popup
           data-slot="select-content"
           className={cn(
-            "relative z-50 max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto rounded-[var(--radius)] border bg-popover p-1 text-popover-foreground shadow-sm",
+            "relative z-50 max-h-(--available-height) min-w-(--anchor-width) max-w-[calc(100vw-2rem)] overflow-y-auto rounded-[var(--radius)] border bg-popover p-1 text-popover-foreground shadow-overlay",
             className,
           )}
           {...props}

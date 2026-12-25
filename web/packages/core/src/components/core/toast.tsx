@@ -4,13 +4,14 @@ import { cn } from "#lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 
 const toastVariants = cva(
-  "group/toast relative flex w-full items-start gap-3 rounded-[var(--radius)] border bg-background p-4 shadow-sm",
+  "group/toast relative flex w-full items-start gap-3 rounded-[var(--radius)] border bg-popover p-4 pr-12 text-popover-foreground shadow-overlay",
   {
     variants: {
       variant: {
         default: "border-border",
-        destructive: "border-destructive/20 bg-destructive/5 text-destructive",
-        success: "border-success/20 bg-success/15 text-success",
+        destructive: "border-destructive text-destructive",
+        success: "border-success text-success",
+        warning: "border-warning text-warning",
       },
     },
     defaultVariants: {
@@ -20,7 +21,7 @@ const toastVariants = cva(
 );
 
 function ToastProvider({ ...props }: ToastPrimitive.Provider.Props) {
-  return <ToastPrimitive.Provider {...props} />;
+  return <ToastPrimitive.Provider limit={3} {...props} />;
 }
 
 function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
@@ -28,7 +29,7 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
     <ToastPrimitive.Viewport
       data-slot="toast-viewport"
       className={cn(
-        "fixed bottom-0 right-0 z-[100] flex max-h-screen flex-col-reverse gap-2 p-4 sm:max-w-[420px]",
+        "fixed bottom-0 right-0 z-[100] flex max-h-dvh w-full max-w-[420px] flex-col-reverse gap-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]",
         className,
       )}
       {...props}
@@ -64,7 +65,7 @@ function ToastDescription({ className, ...props }: ToastPrimitive.Description.Pr
   return (
     <ToastPrimitive.Description
       data-slot="toast-description"
-      className={cn("text-sm opacity-80", className)}
+      className={cn("text-sm", className)}
       {...props}
     />
   );
@@ -74,8 +75,9 @@ function ToastClose({ className, ...props }: ToastPrimitive.Close.Props) {
   return (
     <ToastPrimitive.Close
       data-slot="toast-close"
+      aria-label="Dismiss notification"
       className={cn(
-        "absolute right-2 top-2 rounded-[var(--radius)] p-1 text-foreground/50 transition-[color,background-color,box-shadow] duration-150 hover:text-foreground focus:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        "absolute right-2 top-2 flex size-8 items-center justify-center rounded-[var(--radius)] text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground",
         className,
       )}
       {...props}

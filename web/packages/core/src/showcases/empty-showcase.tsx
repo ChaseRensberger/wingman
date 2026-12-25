@@ -10,7 +10,7 @@ import { FolderOpenIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 
 export function EmptyShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Empty</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="rounded-lg border border-dashed border-border">

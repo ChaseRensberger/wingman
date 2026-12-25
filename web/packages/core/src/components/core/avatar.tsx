@@ -13,6 +13,7 @@ function Avatar({
   return (
     <AvatarPrimitive.Root
       data-slot="avatar"
+      role={props["aria-label"] ? "img" : undefined}
       data-size={size}
       className={cn(
         "group/avatar relative flex size-8 shrink-0 rounded-full border border-border select-none data-[size=lg]:size-10 data-[size=sm]:size-6",
@@ -66,6 +67,7 @@ function AvatarGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="avatar-group"
+      role="group"
       className={cn(
         "group/avatar-group flex -space-x-2 *:data-[slot=avatar]:ring-2 *:data-[slot=avatar]:ring-background",
         className,

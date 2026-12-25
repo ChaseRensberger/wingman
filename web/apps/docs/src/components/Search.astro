@@ -1,0 +1,12 @@
+---
+import Search from "@astrojs/starlight/components/Search.astro";
+---
+
+<Search {...Astro.props} />
+
+<script>
+  const button = document.querySelector("site-search [data-open-modal]");
+  const label = button?.querySelector("span")?.textContent;
+  const shortcut = button?.querySelector("kbd")?.textContent;
+  if (button && label && shortcut) button.setAttribute("aria-label", `${label} ${shortcut}`);
+</script>

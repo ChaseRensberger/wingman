@@ -22,11 +22,11 @@ function TooltipContent({
 }: TooltipPrimitive.Popup.Props & Pick<TooltipPrimitive.Positioner.Props, "side" | "sideOffset">) {
   return (
     <TooltipPrimitive.Portal>
-      <TooltipPrimitive.Positioner side={side} sideOffset={sideOffset}>
+      <TooltipPrimitive.Positioner className="z-50" side={side} sideOffset={sideOffset}>
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"
           className={cn(
-            "rounded-sm border bg-primary px-2 py-1 text-xs text-primary-foreground shadow-sm",
+            "max-w-[calc(100vw-2rem)] rounded-sm border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-overlay",
             className,
           )}
           {...props}

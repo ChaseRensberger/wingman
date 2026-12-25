@@ -129,7 +129,7 @@ export function CommandPalette({ workspace }: { workspace?: string }) {
                 onSelect={() => selectTheme(option.id)}
               >
                 <span>Change theme &gt; {option.label}</span>
-                {theme.id === option.id && <CheckIcon className="ml-auto size-4" weight="bold" />}
+                {theme.id === option.id && <CheckIcon className="ml-auto size-4" />}
               </Command.Item>
             ))}
             {[...theme.modes, "system" as const].map((mode) => (
@@ -142,7 +142,7 @@ export function CommandPalette({ workspace }: { workspace?: string }) {
                   Change color mode &gt; {mode[0].toUpperCase()}
                   {mode.slice(1)}
                 </span>
-                {colorMode === mode && <CheckIcon className="ml-auto size-4" weight="bold" />}
+                {colorMode === mode && <CheckIcon className="ml-auto size-4" />}
               </Command.Item>
             ))}
           </Command.Group>

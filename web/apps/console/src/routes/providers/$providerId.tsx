@@ -126,14 +126,14 @@ function ProviderDetailPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8">
       <div className="mb-4">
         <PageBreadcrumb items={[{ label: "Providers", to: "/providers" }, { label: crumbLabel }]} />
       </div>
 
       {loading ? (
         <div className="flex items-center gap-3 py-8 text-sm text-muted-foreground">
-          <Spinner size={24} />
+          <Spinner className="[&_svg]:size-6" />
           <span>Loading...</span>
         </div>
       ) : !provider ? (
@@ -226,7 +226,7 @@ function ProviderDetailPage() {
                     {oauthAttempt.status === "pending" && oauthAttempt.url && (
                       <div className="mt-1 break-all">
                         <a
-                          className="text-foreground underline"
+                          className="text-link underline underline-offset-4"
                           href={oauthAttempt.url}
                           target="_blank"
                           rel="noreferrer"
@@ -243,17 +243,26 @@ function ProviderDetailPage() {
               <Input
                 type="password"
                 value={key}
+                aria-label="API key"
                 placeholder={configured ? "New API key" : "API key"}
                 onChange={(e) => setKey(e.target.value)}
                 disabled={!supportsApiKey}
               />
-              <Button onClick={saveKey} disabled={saving || !supportsApiKey || !key.trim()}>
-                {saving ? "Saving..." : configured ? "Replace key" : "Save key"}
+              <Button
+                onClick={saveKey}
+                aria-busy={saving}
+                disabled={saving || !supportsApiKey || !key.trim()}
+              >
+                {configured ? "Replace key" : "Save key"}
               </Button>
               {storedKeyConfigured && (
                 <AlertDialog>
-                  <AlertDialogTrigger render={<Button variant="destructive" disabled={deleting} />}>
-                    {deleting ? "Deleting..." : "Delete key"}
+                  <AlertDialogTrigger
+                    render={
+                      <Button variant="destructive" aria-busy={deleting} disabled={deleting} />
+                    }
+                  >
+                    Delete key
                   </AlertDialogTrigger>
                   <AlertDialogContent>
                     <AlertDialogHeader>
@@ -268,9 +277,10 @@ function ProviderDetailPage() {
                       <AlertDialogAction
                         variant="destructive"
                         onClick={deleteKey}
+                        aria-busy={deleting}
                         disabled={deleting}
                       >
-                        {deleting ? "Deleting..." : "Delete key"}
+                        Delete key
                       </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>

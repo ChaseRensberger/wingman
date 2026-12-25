@@ -8,11 +8,11 @@ import {
 
 export function ProgressShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Progress</h2>
       <div className="space-y-4">
         <div className="max-w-sm space-y-4">
-          <Progress value={33}>
+          <Progress value={33} aria-label="Download progress">
             <ProgressTrack>
               <ProgressIndicator />
             </ProgressTrack>
@@ -26,7 +26,7 @@ export function ProgressShowcase() {
               <ProgressIndicator />
             </ProgressTrack>
           </Progress>
-          <Progress value={100}>
+          <Progress value={100} aria-label="Completed upload">
             <ProgressTrack>
               <ProgressIndicator />
             </ProgressTrack>

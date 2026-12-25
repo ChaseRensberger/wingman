@@ -5,7 +5,7 @@ const tags = Array.from({ length: 50 }, (_, i) => `Item ${i + 1}`);
 
 export function ScrollAreaShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Scroll Area</h2>
       <div className="flex gap-6">
         <ScrollArea className="h-72 w-48 rounded-md border">

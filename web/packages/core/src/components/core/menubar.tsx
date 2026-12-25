@@ -22,7 +22,7 @@ function MenubarTrigger({ className, ...props }: MenuPrimitive.Trigger.Props) {
     <MenuPrimitive.Trigger
       data-slot="menubar-trigger"
       className={cn(
-        "flex items-center rounded-sm px-2 py-1 text-sm font-medium outline-none select-none transition-[color,background-color,box-shadow] duration-150 hover:bg-background hover:shadow-sm focus-visible:bg-background focus-visible:shadow-sm data-popup-open:bg-background data-popup-open:shadow-sm",
+        "flex items-center rounded-sm px-2 py-1 text-sm font-medium outline-none select-none transition-colors duration-150 hover:bg-background focus-visible:bg-background data-popup-open:bg-background",
         className,
       )}
       {...props}
@@ -51,7 +51,7 @@ function MenubarContent({
         <MenuPrimitive.Popup
           data-slot="menubar-content"
           className={cn(
-            "z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-sm outline-none",
+            "z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 max-w-[calc(100vw-2rem)] overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-overlay outline-none",
             className,
           )}
           {...props}

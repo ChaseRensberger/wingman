@@ -23,7 +23,10 @@ function DrawerOverlay({ className, ...props }: DrawerPrimitive.Backdrop.Props) 
   return (
     <DrawerPrimitive.Backdrop
       data-slot="drawer-overlay"
-      className={cn("fixed inset-0 z-50 bg-overlay", className)}
+      className={cn(
+        "fixed inset-0 z-50 bg-overlay opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-150 data-swiping:duration-0 data-starting-style:opacity-0 data-ending-style:opacity-0",
+        className,
+      )}
       {...props}
     />
   );
@@ -33,17 +36,26 @@ function DrawerContent({ className, children, ...props }: DrawerPrimitive.Popup.
   return (
     <DrawerPortal>
       <DrawerOverlay />
-      <DrawerPrimitive.Popup
-        data-slot="drawer-popup"
-        className={cn(
-          "group/drawer-popup fixed inset-x-0 bottom-0 z-50 flex h-auto flex-col rounded-t-[var(--radius)] border-x border-t bg-popover shadow-sm outline-none",
-          className,
-        )}
-        {...props}
+      <DrawerPrimitive.Viewport
+        data-slot="drawer-viewport"
+        className="fixed inset-0 z-50 flex items-end justify-center"
       >
-        <div className="mx-auto mt-3 h-1.5 w-16 shrink-0 rounded-full bg-muted" />
-        {children}
-      </DrawerPrimitive.Popup>
+        <DrawerPrimitive.Popup
+          data-slot="drawer-popup"
+          className={cn(
+            "group/drawer-popup flex max-h-[calc(100dvh-2rem)] w-full touch-auto flex-col overflow-y-auto overscroll-contain rounded-t-[var(--radius)] border-x border-t bg-popover pb-[env(safe-area-inset-bottom)] text-popover-foreground shadow-overlay outline-none [transform:translateY(var(--drawer-swipe-movement-y,0px))] transition-transform duration-150 data-swiping:select-none data-swiping:duration-0 data-starting-style:[transform:translateY(100%)] data-ending-style:[transform:translateY(100%)]",
+            className,
+          )}
+          {...props}
+        >
+          <div aria-hidden="true" className="flex shrink-0 justify-center pt-3">
+            <div className="h-1.5 w-16 rounded-full bg-muted" />
+          </div>
+          <DrawerPrimitive.Content data-slot="drawer-body" className="flex shrink-0 flex-col">
+            {children}
+          </DrawerPrimitive.Content>
+        </DrawerPrimitive.Popup>
+      </DrawerPrimitive.Viewport>
     </DrawerPortal>
   );
 }
@@ -72,7 +84,7 @@ function DrawerTitle({ className, ...props }: DrawerPrimitive.Title.Props) {
   return (
     <DrawerPrimitive.Title
       data-slot="drawer-title"
-      className={cn("text-lg leading-none font-semibold", className)}
+      className={cn("text-lg leading-7 font-semibold", className)}
       {...props}
     />
   );

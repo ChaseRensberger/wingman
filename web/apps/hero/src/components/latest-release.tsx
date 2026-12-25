@@ -15,7 +15,7 @@ export function LatestRelease() {
   return (
     <a
       href={release?.url ?? LATEST_RELEASE_URL}
-      className="rounded-sm text-xs text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+      className="rounded-sm text-xs text-link underline-offset-4 underline"
     >
       Latest release{release ? `: ${release.version}` : ""} ↗
     </a>

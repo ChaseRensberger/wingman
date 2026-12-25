@@ -54,7 +54,7 @@ test("pending exploration has an active label", () => {
     }),
   );
   expect(markup).toContain("Exploring: 1 read");
-  expect(markup).toContain('data-hexwave=""');
+  expect(markup).toContain('data-slot="spinner"');
 });
 
 test("permission-blocked calls remain visible under a collapsed group", () => {

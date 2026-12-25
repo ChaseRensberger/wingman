@@ -86,10 +86,13 @@ export function SessionComposer(props: Props) {
       }}
       className="shrink-0 px-3 pb-3 sm:px-4 sm:pb-4"
     >
-      <Card size="sm" className="relative mx-auto min-w-0 max-w-4xl gap-0 p-2">
+      <Card
+        size="sm"
+        className="relative mx-auto min-w-0 max-w-4xl gap-0 border-input p-2 focus-within:border-ring"
+      >
         {!props.isNearTranscriptBottom && (
           <Button
-            className="absolute -top-10 right-2 z-20 rounded-full shadow-md"
+            className="absolute -top-10 right-2 z-20 rounded-md shadow-overlay"
             size="icon-sm"
             type="button"
             onClick={props.onJumpToBottom}
@@ -130,6 +133,7 @@ export function SessionComposer(props: Props) {
               props.onSubmit();
             }
           }}
+          aria-label="Message"
           placeholder="Ask anything..."
           className="min-h-20 max-h-60 resize-none overflow-y-auto border-0 bg-transparent shadow-none focus-visible:ring-0 sm:min-h-24"
           disabled={props.isSubmitting}
@@ -144,12 +148,13 @@ export function SessionComposer(props: Props) {
               <div className="px-2.5 py-2 text-sm text-muted-foreground">No matching commands.</div>
             ) : (
               commandSuggestions.map((command, index) => (
-                <button
+                <Button
+                  variant="ghost"
                   key={command.id}
                   type="button"
                   role="option"
                   aria-selected={index === activeCommand % commandSuggestions.length}
-                  className={`flex w-full items-baseline gap-2 px-2.5 py-2 text-left text-sm outline-none transition-colors duration-100 hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground ${
+                  className={`h-auto w-full justify-start items-baseline gap-2 px-2.5 py-2 text-left text-sm outline-none transition-colors duration-150 hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground ${
                     index === activeCommand % commandSuggestions.length
                       ? "bg-accent text-accent-foreground"
                       : ""
@@ -163,18 +168,21 @@ export function SessionComposer(props: Props) {
                       {command.description}
                     </span>
                   )}
-                </button>
+                </Button>
               ))
             )}
           </div>
         )}
         <div className="mt-2 flex items-center justify-between gap-2 border-t pt-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Select
               value={props.selectedAgent}
               onValueChange={(value) => props.onAgentChange(value ?? "")}
             >
-              <SelectTrigger className="h-8 w-40 border-0 bg-muted/60 text-xs shadow-none sm:w-56">
+              <SelectTrigger
+                aria-label={`Agent: ${props.selectedAgentName || "Select agent"}`}
+                className="h-8 w-40 max-w-full text-xs sm:w-56"
+              >
                 <SelectValue placeholder="Select agent">{props.selectedAgentName}</SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -190,13 +198,15 @@ export function SessionComposer(props: Props) {
                 render={
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Model: ${modelLabel}`}
                     disabled={!props.hasModels}
-                    className="h-8 w-44 justify-between border-0 bg-muted/60 px-2 text-xs font-normal shadow-none sm:w-72"
+                    className="w-44 max-w-full justify-between text-xs sm:w-72"
                   />
                 }
               >
-                {modelLabel}
+                <span className="truncate">{modelLabel}</span>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="max-h-80 w-72">
                 {props.providers.map((provider) => (
@@ -253,6 +263,7 @@ export function SessionComposer(props: Props) {
               type="submit"
               aria-label={props.isStreaming ? "Queue message" : "Send message"}
               title={props.isStreaming ? "Queue message" : "Send message"}
+              aria-busy={props.isSubmitting}
               disabled={props.isSubmitting || !props.messageText.trim() || !props.selectedAgent}
             >
               <PaperPlaneIcon className="size-4" />

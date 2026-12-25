@@ -9,7 +9,7 @@ export function ASCIILOGO() {
   ];
 
   return (
-    <pre className="mx-auto w-fit whitespace-pre text-center font-mono leading-tight text-primary">
+    <pre className="mx-auto w-fit whitespace-pre text-center font-mono leading-tight text-link">
       {logo.join("\n")}
     </pre>
   );

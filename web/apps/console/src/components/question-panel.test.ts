@@ -30,6 +30,7 @@ test("the question dock shows one prompt with progress, choice cards, and naviga
   expect(markup).toContain("Which color?");
   expect(markup).not.toContain(">Color<");
   expect(markup).not.toContain("Select one option, or write your own answer.");
+  expect(markup).toContain('data-slot="radio-group-item"');
   expect(markup).toContain('type="radio"');
   expect(markup).toContain("Blue color");
   expect(markup).toContain('placeholder="Type your own answer"');
@@ -82,4 +83,17 @@ test("the question dock renders nothing when no requests are pending", () => {
   expect(
     renderToStaticMarkup(createElement(QuestionPanel, { questions: [], onReply: async () => {} })),
   ).toBe("");
+});
+
+test("multiple choices use labeled checkboxes", () => {
+  const markup = renderToStaticMarkup(
+    createElement(QuestionPanel, {
+      questions: [{ ...question, questions: [{ ...question.questions![0], multiple: true }] }],
+      onReply: async () => {},
+    }),
+  );
+  expect(markup).toContain('data-slot="checkbox"');
+  expect(markup).toContain('for="q1-0-0"');
+  expect(markup).toContain('id="q1-0-0"');
+  expect(markup).not.toContain('role="radiogroup"');
 });

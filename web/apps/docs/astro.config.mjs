@@ -7,10 +7,9 @@ export default defineConfig({
     starlight({
       title: "Wingman",
       components: {
+        Search: "./src/components/Search.astro",
         PageTitle: "./src/components/PageTitle.astro",
         SiteTitle: "./src/components/SiteTitle.astro",
-        ThemeProvider: "./src/components/ThemeProvider.astro",
-        ThemeSelect: "./src/components/ThemeSelect.astro",
       },
       customCss: ["./src/styles/custom.css"],
       favicon: "/icon-32.png",

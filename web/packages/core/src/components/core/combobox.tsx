@@ -22,7 +22,7 @@ function ComboboxInput({ className, ...props }: ComboboxPrimitive.Input.Props) {
     <ComboboxPrimitive.Input
       data-slot="combobox-input"
       className={cn(
-        "flex h-9 w-full rounded-[var(--radius)] border border-input bg-background px-2.5 py-1 pr-8 text-sm shadow-xs transition-[color,box-shadow] duration-150 outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50",
+        "flex h-9 w-full rounded-[var(--radius)] border border-input bg-background px-2.5 py-1 pr-10 text-base transition-colors duration-150 outline-none placeholder:text-muted-foreground focus-visible:border-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive md:text-sm",
         className,
       )}
       {...props}
@@ -35,7 +35,7 @@ function ComboboxTrigger({ className, ...props }: ComboboxPrimitive.Trigger.Prop
     <ComboboxPrimitive.Trigger
       data-slot="combobox-trigger"
       className={cn(
-        "absolute right-0 top-0 flex h-full items-center pr-2.5 text-muted-foreground",
+        "absolute right-0 top-0 flex h-full w-9 items-center justify-center text-muted-foreground",
         className,
       )}
       {...props}
@@ -50,7 +50,7 @@ function ComboboxPopup({ className, ...props }: ComboboxPrimitive.Popup.Props) {
         <ComboboxPrimitive.Popup
           data-slot="combobox-popup"
           className={cn(
-            "z-50 max-h-60 w-(--anchor-width) min-w-32 overflow-y-auto rounded-[var(--radius)] border bg-popover p-1 text-popover-foreground shadow-sm outline-none",
+            "z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 overflow-y-auto rounded-[var(--radius)] border bg-popover p-1 text-popover-foreground shadow-overlay outline-none",
             className,
           )}
           {...props}
@@ -65,7 +65,7 @@ function ComboboxItem({ className, ...props }: ComboboxPrimitive.Item.Props) {
     <ComboboxPrimitive.Item
       data-slot="combobox-item"
       className={cn(
-        "relative flex cursor-pointer items-center gap-1.5 rounded-[var(--radius)] px-1.5 py-1 pl-7 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 data-selected:font-medium",
+        "relative flex cursor-pointer items-center gap-1.5 rounded-[var(--radius)] px-1.5 py-1 pl-7 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 data-selected:font-medium",
         className,
       )}
       {...props}
@@ -96,6 +96,10 @@ function ComboboxEmpty({ className, ...props }: ComboboxPrimitive.Empty.Props) {
       {...props}
     />
   );
+}
+
+function ComboboxList({ ...props }: ComboboxPrimitive.List.Props) {
+  return <ComboboxPrimitive.List data-slot="combobox-list" {...props} />;
 }
 
 function ComboboxGroup({ ...props }: ComboboxPrimitive.Group.Props) {
@@ -131,6 +135,7 @@ export {
   ComboboxItem,
   ComboboxItemIndicator,
   ComboboxEmpty,
+  ComboboxList,
   ComboboxGroup,
   ComboboxGroupLabel,
   ComboboxSeparator,

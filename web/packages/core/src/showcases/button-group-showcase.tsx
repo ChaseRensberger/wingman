@@ -4,22 +4,22 @@ import { TextAlignLeftIcon, TextAlignCenterIcon, TextAlignRightIcon } from "@pho
 
 export function ButtonGroupShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Button Group</h2>
       <div className="space-y-4">
-        <ButtonGroup>
+        <ButtonGroup aria-label="Example actions">
           <Button variant="outline">First</Button>
           <Button variant="outline">Second</Button>
           <Button variant="outline">Third</Button>
         </ButtonGroup>
-        <ButtonGroup>
-          <Button variant="outline" size="icon">
+        <ButtonGroup aria-label="Text alignment">
+          <Button variant="outline" size="icon" aria-label="Align left">
             <TextAlignLeftIcon />
           </Button>
-          <Button variant="outline" size="icon">
+          <Button variant="outline" size="icon" aria-label="Align center">
             <TextAlignCenterIcon />
           </Button>
-          <Button variant="outline" size="icon">
+          <Button variant="outline" size="icon" aria-label="Align right">
             <TextAlignRightIcon />
           </Button>
         </ButtonGroup>

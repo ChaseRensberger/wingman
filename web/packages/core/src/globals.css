@@ -1,172 +1,25 @@
 @import "tailwindcss";
-@import "./fonts.css";
 @import "./themes.css";
+@import "./openmono/fonts.css";
 
-@plugin "tailwindcss-animate";
-
-@custom-variant dark (&:where(:root[data-mode="dark"], :root[data-mode="dark"] *));
-
-@utility sticky-header-glass {
-  background-color: color-mix(in srgb, var(--background) 80%, transparent);
-  backdrop-filter: blur(4px);
-}
-
-/* HexWaveSpinner sweep rotates left, top, right, then bottom. */
-@keyframes hexwave-0 {
-  0%,
-  8%,
-  16%,
-  33%,
-  41%,
-  58%,
-  66%,
-  83%,
-  91%,
-  100% {
-    opacity: var(--off);
+@custom-variant dark {
+  &:where([data-mode="dark"], [data-mode="dark"] *) {
+    @slot;
   }
-  11%,
-  36%,
-  61%,
-  86% {
-    opacity: 1;
-  }
-}
-
-@keyframes hexwave-1 {
-  0%,
-  4%,
-  12%,
-  25%,
-  33%,
-  62%,
-  70%,
-  91%,
-  99%,
-  100% {
-    opacity: var(--off);
-  }
-  7%,
-  28%,
-  65%,
-  94% {
-    opacity: 1;
-  }
-}
-
-@keyframes hexwave-2 {
-  0%,
-  12%,
-  20%,
-  25%,
-  33%,
-  54%,
-  62%,
-  91%,
-  99%,
-  100% {
-    opacity: var(--off);
-  }
-  15%,
-  28%,
-  57%,
-  94% {
-    opacity: 1;
-  }
-}
-
-@keyframes hexwave-3 {
-  0%,
-  16%,
-  24%,
-  33%,
-  41%,
-  50%,
-  58%,
-  83%,
-  91%,
-  100% {
-    opacity: var(--off);
-  }
-  19%,
-  36%,
-  53%,
-  86% {
-    opacity: 1;
-  }
-}
-
-@keyframes hexwave-4 {
-  0%,
-  12%,
-  20%,
-  41%,
-  49%,
-  54%,
-  62%,
-  75%,
-  83%,
-  100% {
-    opacity: var(--off);
-  }
-  15%,
-  44%,
-  57%,
-  78% {
-    opacity: 1;
-  }
-}
-
-@keyframes hexwave-5 {
-  0%,
-  4%,
-  12%,
-  41%,
-  49%,
-  62%,
-  70%,
-  75%,
-  83%,
-  100% {
-    opacity: var(--off);
-  }
-  7%,
-  44%,
-  65%,
-  78% {
-    opacity: 1;
-  }
-}
-
-@keyframes hexwave-6 {
-  0%,
-  8%,
-  33%,
-  41%,
-  66%,
-  74%,
-  83%,
-  91%,
-  100% {
-    opacity: var(--off);
-  }
-  3%,
-  36%,
-  69%,
-  86% {
-    opacity: 1;
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-mode]), :root:not([data-mode]) *) {
+      @slot;
+    }
   }
 }
 
 @theme inline {
-  --font-sans: var(--wingman-sans);
-  --font-mono: var(--wingman-mono);
-
+  --font-sans: "OpenMono", ui-monospace, monospace;
+  --font-mono: "OpenMono", ui-monospace, monospace;
   --radius-sm: var(--radius);
   --radius-md: var(--radius);
   --radius-lg: var(--radius);
   --radius-xl: var(--radius);
-
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -174,6 +27,7 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -181,6 +35,7 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-link: var(--link);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
   --color-warning: var(--warning);
@@ -188,24 +43,50 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-overlay: var(--overlay);
+  --shadow-overlay: var(--overlay-shadow);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+  html {
+    @apply bg-background text-foreground font-mono;
+    scroll-padding-top: 6rem;
   }
   body {
-    @apply bg-background text-foreground font-sans;
+    @apply min-w-0 text-sm antialiased;
   }
   button:not(:disabled),
-  [role="button"]:not([aria-disabled="true"]),
-  [role="checkbox"]:not([aria-disabled="true"]),
-  [role="menuitem"]:not([aria-disabled="true"]),
-  [role="option"]:not([aria-disabled="true"]),
-  [role="radio"]:not([aria-disabled="true"]),
-  [role="switch"]:not([aria-disabled="true"]),
-  [role="tab"]:not([aria-disabled="true"]) {
+  [role="button"]:not([aria-disabled="true"]) {
     cursor: pointer;
+  }
+}
+
+/* Keep the shared focus contract stronger than individual outline resets. */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  :where(button, [role="button"], [role="tab"], [role="combobox"], select):not(
+    [data-slot="checkbox"],
+    [data-slot="radio-group-item"],
+    [data-slot="switch"]
+  ) {
+    min-height: 44px;
+  }
+  :where(button, [role="button"]):has(> svg:only-child) {
+    min-width: 44px;
+  }
+  :where([data-slot="checkbox"], [data-slot="radio-group-item"], [data-slot="switch"])::before {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+    content: "";
   }
 }
 
@@ -215,11 +96,7 @@
   ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    transition: none !important;
     scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-  }
-  [data-hexwave] polygon {
-    animation: none !important;
-    opacity: 0.5 !important;
   }
 }

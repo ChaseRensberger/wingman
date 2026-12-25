@@ -22,7 +22,7 @@ function HoverCardContent({
         <HoverCardPrimitive.Popup
           data-slot="hover-card-content"
           className={cn(
-            "z-50 w-64 rounded-md border bg-popover p-3 text-popover-foreground shadow-sm outline-none",
+            "z-50 max-h-(--available-height) w-64 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-md border bg-popover p-3 text-popover-foreground shadow-overlay outline-none",
             className,
           )}
           {...props}

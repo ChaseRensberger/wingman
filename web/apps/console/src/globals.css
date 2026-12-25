@@ -1,5 +1,6 @@
 @import "@wingman/core/globals.css";
 @import "katex/dist/katex.min.css";
+@import "./palettes.css";
 @import "./theme.css";
 
 @source "../../../packages/core/src/**/*.{ts,tsx}";
@@ -44,7 +45,7 @@
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: color-mix(in srgb, black 50%, transparent);
+  background: var(--overlay);
 }
 
 [cmdk-dialog] {
@@ -66,9 +67,10 @@
   height: fit-content;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--background);
-  box-shadow: 0 24px 48px color-mix(in srgb, black 25%, transparent);
+  border-radius: var(--radius);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--overlay-shadow);
 }
 
 [cmdk-input] {
@@ -76,7 +78,8 @@
   border-bottom: 1px solid var(--border);
   background: transparent;
   padding: 0.875rem 1rem;
-  outline: none;
+  font-size: 1rem;
+  outline-offset: -2px;
 }
 
 [cmdk-list] {
@@ -99,7 +102,7 @@
   align-items: center;
   gap: 0.625rem;
   cursor: default;
-  border-radius: calc(var(--radius-lg) - 0.25rem);
+  border-radius: var(--radius);
   padding: 0.625rem;
   font-size: 0.875rem;
 }
@@ -114,4 +117,16 @@
   text-align: center;
   font-size: 0.875rem;
   color: var(--muted-foreground);
+}
+
+.streaming-caret {
+  display: inline-block;
+  width: 0.5em;
+  height: 1em;
+  vertical-align: text-bottom;
+  background: var(--link);
+}
+
+table {
+  font-variant-numeric: tabular-nums;
 }

@@ -10,7 +10,7 @@ import {
 
 export function ContextMenuShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Context Menu</h2>
       <ContextMenu>
         <ContextMenuTrigger>

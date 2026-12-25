@@ -46,7 +46,7 @@ function ContextRing({ percent }: { percent: number }) {
         strokeLinecap="round"
         pathLength="100"
         strokeDasharray={`${value} 100`}
-        className="text-foreground"
+        className="text-link"
       />
     </svg>
   );
@@ -165,7 +165,7 @@ export function SessionContextSheet({
         >
           <ContextRing percent={contextPercent} />
         </TooltipTrigger>
-        <TooltipContent className="w-44 bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10">
+        <TooltipContent className="w-48 tabular-nums">
           <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5">
             <span className="text-muted-foreground">Estimated cost</span>
             <span>{hasCost ? formatCost(totalCost) : "Not reported"}</span>
@@ -287,7 +287,7 @@ export function SessionContextSheet({
                           </div>
                         )}
                         {call.error_message && (
-                          <div className="mt-2 rounded bg-destructive/10 px-2 py-1 text-xs text-destructive">
+                          <div className="mt-2 rounded-sm bg-destructive/10 px-2 py-1 text-xs text-destructive">
                             {call.error_message}
                           </div>
                         )}

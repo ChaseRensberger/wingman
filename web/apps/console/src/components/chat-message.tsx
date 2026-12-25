@@ -60,7 +60,7 @@ function AssistantMeta({
 
   if (!text && !call) return null;
   return (
-    <div className="flex min-h-7 flex-wrap items-center gap-2 text-xs text-muted-foreground opacity-0 transition-opacity group-hover/message:opacity-100 group-focus-within/message:opacity-100">
+    <div className="flex min-h-7 flex-wrap items-center gap-2 text-xs text-muted-foreground pointer-fine:opacity-0 transition-opacity group-hover/message:opacity-100 group-focus-within/message:opacity-100">
       {text && (
         <Button
           type="button"
@@ -125,7 +125,7 @@ export function ChatMessage({
       <>
         <span aria-hidden="true" className="h-px flex-1 bg-border" />
         <span className="flex min-w-0 items-center gap-2">
-          {running && <Spinner size={16} className="size-4 shrink-0" label="Compaction running" />}
+          {running && <Spinner className="size-4 shrink-0" label="Compaction running" />}
           <span className="transition-colors group-hover/compaction:text-foreground">{label}</span>
         </span>
         <span aria-hidden="true" className="h-px flex-1 bg-border" />

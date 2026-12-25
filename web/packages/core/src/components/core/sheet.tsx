@@ -30,19 +30,22 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
   );
 }
 
-const sheetVariants = cva("fixed z-50 flex flex-col gap-3 border bg-background p-4 shadow-sm", {
-  variants: {
-    side: {
-      top: "inset-x-0 top-0 border-x border-b",
-      bottom: "inset-x-0 bottom-0 border-x border-t",
-      left: "inset-y-0 left-0 h-full w-3/4 border-y border-r sm:max-w-sm",
-      right: "inset-y-0 right-0 h-full w-3/4 border-y border-l sm:max-w-sm",
+const sheetVariants = cva(
+  "fixed z-50 flex max-h-dvh flex-col gap-3 overflow-y-auto border bg-popover p-4 text-popover-foreground shadow-overlay pb-[max(1rem,env(safe-area-inset-bottom))]",
+  {
+    variants: {
+      side: {
+        top: "inset-x-0 top-0 border-x border-b",
+        bottom: "inset-x-0 bottom-0 border-x border-t",
+        left: "inset-y-0 left-0 h-full w-3/4 border-y border-r sm:max-w-sm",
+        right: "inset-y-0 right-0 h-full w-3/4 border-y border-l sm:max-w-sm",
+      },
+    },
+    defaultVariants: {
+      side: "right",
     },
   },
-  defaultVariants: {
-    side: "right",
-  },
-});
+);
 
 function SheetContent({
   side = "right",
@@ -59,7 +62,7 @@ function SheetContent({
         {...props}
       >
         {children}
-        <SheetClose className="absolute top-3 right-3 rounded-[var(--radius)] opacity-70 transition-[color,background-color,box-shadow] duration-150 hover:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none">
+        <SheetClose className="absolute top-3 right-3 flex size-9 items-center justify-center rounded-[var(--radius)] text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground disabled:pointer-events-none">
           <X className="size-4" />
           <span className="sr-only">Close</span>
         </SheetClose>
@@ -70,7 +73,11 @@ function SheetContent({
 
 function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div data-slot="sheet-header" className={cn("flex flex-col gap-1.5", className)} {...props} />
+    <div
+      data-slot="sheet-header"
+      className={cn("flex flex-col gap-1.5 pr-10", className)}
+      {...props}
+    />
   );
 }
 

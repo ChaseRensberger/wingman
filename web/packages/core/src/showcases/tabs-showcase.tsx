@@ -3,7 +3,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/core/tabs"
 
 export function TabsShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Tabs</h2>
       <Tabs defaultValue="overview" className="max-w-lg">
         <TabsList>

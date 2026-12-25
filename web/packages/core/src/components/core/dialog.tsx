@@ -4,8 +4,7 @@ import { type VariantProps } from "class-variance-authority";
 import { X } from "@phosphor-icons/react";
 
 import { cn } from "#lib/utils";
-import { buttonVariants } from "#components/core/button-variants";
-import { Button } from "#components/core/button";
+import { Button, type buttonVariants } from "#components/core/button";
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -56,7 +55,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-3 rounded-[var(--radius)] border bg-popover p-4 shadow-sm sm:max-w-lg",
+          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-3 overflow-y-auto rounded-[var(--radius)] border bg-popover p-4 text-popover-foreground shadow-overlay",
           className,
         )}
         {...props}
@@ -75,7 +74,11 @@ function DialogContent({
 
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div data-slot="dialog-header" className={cn("flex flex-col gap-1.5", className)} {...props} />
+    <div
+      data-slot="dialog-header"
+      className={cn("flex flex-col gap-1.5 pr-10", className)}
+      {...props}
+    />
   );
 }
 

@@ -3,7 +3,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "#compo
 
 export function TooltipShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Tooltip</h2>
       <TooltipProvider>
         <div className="flex flex-wrap gap-3">

@@ -12,7 +12,7 @@ import {
 
 export function DrawerShowcase() {
   return (
-    <section className="py-4 space-y-8">
+    <section className="flex flex-col gap-6 py-8">
       <h2 className="text-2xl font-semibold">Drawer</h2>
       <Drawer>
         <DrawerTrigger render={<Button variant="outline">Open Drawer</Button>} />
@@ -22,7 +22,7 @@ export function DrawerShowcase() {
             <DrawerDescription>This action cannot be undone.</DrawerDescription>
           </DrawerHeader>
           <DrawerFooter>
-            <Button>Submit</Button>
+            <DrawerClose render={<Button>Confirm</Button>} />
             <DrawerClose render={<Button variant="outline">Cancel</Button>} />
           </DrawerFooter>
         </DrawerContent>

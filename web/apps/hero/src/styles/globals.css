@@ -2,23 +2,20 @@
 
 @source "../../../../packages/core/src/**/*.{ts,tsx}";
 
-.hero-intro::before {
+#root {
+  position: relative;
+  isolation: isolate;
+}
+
+.hero-page::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(var(--border), transparent 68%);
-  opacity: 0.55;
+  background: var(--border);
+  opacity: 0.16;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='35'%3E%3Cpath d='M0 8.75H10L20 26.25H40L50 8.75H60M10 8.75L20 -8.75M20 26.25L10 43.75M40 26.25L50 43.75M50 8.75L40 -8.75' fill='none' stroke='black'/%3E%3C/svg%3E")
     center top repeat;
-}
-
-.hero-intro {
-  background: radial-gradient(
-    ellipse at 50% 15%,
-    color-mix(in srgb, var(--primary) 7%, transparent),
-    transparent 70%
-  );
 }
 
 .hero-page > section:not(.hero-intro) {

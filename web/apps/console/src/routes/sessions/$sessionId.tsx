@@ -735,7 +735,7 @@ function SessionDetailPage() {
   if (loading) {
     return (
       <div className="flex items-center gap-3 px-4 py-6 text-sm text-muted-foreground">
-        <Spinner size={24} />
+        <Spinner className="[&_svg]:size-6" />
         <span>Loading...</span>
       </div>
     );

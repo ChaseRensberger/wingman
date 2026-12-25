@@ -3,7 +3,7 @@ import { ThemeProvider } from "@wingman/core/components/theme-provider";
 import WingmanIcon from "../assets/WingmanBlue.png";
 
 const RootLayout = () => (
-  <ThemeProvider defaultColorMode="system" storageKey="wingman-ui-theme">
+  <ThemeProvider fixedTheme="rensberger" storageKey="wingman-ui-theme">
     <Outlet />
   </ThemeProvider>
 );
@@ -16,10 +16,10 @@ function NotFound() {
           <Link to="/">
             <img src={WingmanIcon} className="w-16 h-16" alt="Wingman logo" />
           </Link>
-          <h1 className="text-xl font-medium uppercase tracking-widest text-foreground">
+          <h1 className="text-xl font-semibold uppercase tracking-widest text-foreground">
             404 - Page Not Found
           </h1>
-          <Link to="/" className="text-primary hover:underline hover:underline-offset-4">
+          <Link to="/" className="text-link underline underline-offset-4">
             Return Home
           </Link>
         </div>

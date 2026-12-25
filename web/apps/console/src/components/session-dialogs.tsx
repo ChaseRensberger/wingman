@@ -98,9 +98,15 @@ export function SessionDialogs(props: Props) {
                       onBlur={field.handleBlur}
                       onChange={(e) => field.handleChange(e.target.value)}
                       placeholder="Session name"
+                      aria-describedby={
+                        field.state.meta.errors.length ? "session-dialog-name-error" : undefined
+                      }
                       aria-invalid={field.state.meta.errors.length > 0}
                     />
-                    <FieldError errors={field.state.meta.errors as Array<{ message?: string }>} />
+                    <FieldError
+                      id="session-dialog-name-error"
+                      errors={field.state.meta.errors as Array<{ message?: string }>}
+                    />
                   </Field>
                 )}
               />
@@ -121,9 +127,17 @@ export function SessionDialogs(props: Props) {
                       onBlur={field.handleBlur}
                       onChange={(e) => field.handleChange(e.target.value)}
                       placeholder="Optional working directory"
+                      aria-describedby={
+                        field.state.meta.errors.length
+                          ? "session-dialog-directory-error"
+                          : undefined
+                      }
                       aria-invalid={field.state.meta.errors.length > 0}
                     />
-                    <FieldError errors={field.state.meta.errors as Array<{ message?: string }>} />
+                    <FieldError
+                      id="session-dialog-directory-error"
+                      errors={field.state.meta.errors as Array<{ message?: string }>}
+                    />
                   </Field>
                 )}
               />
@@ -137,8 +151,8 @@ export function SessionDialogs(props: Props) {
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={props.saving}>
-                {props.saving ? "Saving..." : "Save changes"}
+              <Button type="submit" aria-busy={props.saving} disabled={props.saving}>
+                Save changes
               </Button>
             </DialogFooter>
           </form>
@@ -157,10 +171,11 @@ export function SessionDialogs(props: Props) {
             <AlertDialogCancel disabled={props.deleting}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
+              aria-busy={props.deleting}
               disabled={props.deleting}
               onClick={props.onDelete}
             >
-              {props.deleting ? "Deleting..." : "Delete"}
+              Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

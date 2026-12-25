@@ -13,6 +13,7 @@ export type { ColorMode, ResolvedColorMode, Theme, ThemeID } from "#themes/regis
 type ThemeProviderProps = {
   children: React.ReactNode;
   defaultTheme?: ThemeID;
+  fixedTheme?: ThemeID;
   defaultColorMode?: ColorMode;
   storageKey?: string;
 };
@@ -47,11 +48,15 @@ function getSystemMode() {
 
 export function ThemeProvider({
   children,
-  defaultTheme = "default",
+  defaultTheme = "rensberger",
+  fixedTheme,
   defaultColorMode = "system",
   storageKey = "wingman-theme",
 }: ThemeProviderProps) {
-  const [theme, setThemeState] = useState(() => getTheme(preference(storageKey) ?? defaultTheme));
+  const [selectedTheme, setThemeState] = useState(() =>
+    getTheme(preference(storageKey) ?? defaultTheme),
+  );
+  const theme = fixedTheme ? getTheme(fixedTheme) : selectedTheme;
   const [colorMode, setColorModeState] = useState<ColorMode>(() =>
     normalizeColorMode(preference(`${storageKey}-mode`), defaultColorMode),
   );
@@ -69,6 +74,7 @@ export function ThemeProvider({
     colorMode,
     resolvedColorMode,
     setTheme: (id: ThemeID) => {
+      if (fixedTheme) return;
       const nextTheme = getTheme(id);
       setThemeState(nextTheme);
       remember(storageKey, nextTheme.id);

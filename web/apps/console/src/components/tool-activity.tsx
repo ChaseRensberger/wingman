@@ -1,3 +1,4 @@
+import { Button } from "@wingman/core/components/core/button";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   CheckCircleIcon,
@@ -97,9 +98,9 @@ function useDuration(view: ToolView) {
 
 function StatusIcon({ status }: { status: ToolView["status"] }) {
   if (status === "pending" || status === "running")
-    return <Spinner size={16} className="size-4" label="Tool running" />;
-  if (status === "error") return <WarningCircleIcon className="size-3.5" weight="fill" />;
-  return <CheckCircleIcon className="size-3.5" weight="fill" />;
+    return <Spinner className="size-4" label="Tool running" />;
+  if (status === "error") return <WarningCircleIcon className="size-3.5" />;
+  return <CheckCircleIcon className="size-3.5" />;
 }
 
 function toolIcon(name: string) {
@@ -150,7 +151,7 @@ function ToolHeader({
       </span>
       <span className="min-w-0 truncate text-xs font-medium">{title}</span>
       {sourceLabel(view) && (
-        <span className="hidden shrink-0 text-[11px] text-muted-foreground sm:inline">
+        <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
           {sourceLabel(view)}
         </span>
       )}
@@ -161,7 +162,7 @@ function ToolHeader({
         </span>
       )}
       {duration && (
-        <span className={cn("shrink-0 text-[11px] tabular-nums", !changes && "ml-auto")}>
+        <span className={cn("shrink-0 text-xs tabular-nums", !changes && "ml-auto")}>
           {duration}
         </span>
       )}
@@ -189,7 +190,7 @@ function BashTool({ view }: { view: ToolView }) {
         <ToolHeader view={view} title={command || "Running command"} />
       </div>
       {workDir && (
-        <div className="border-b border-[var(--console-command-border)] px-3 py-1 font-mono text-[10px] text-[var(--console-command-muted)]">
+        <div className="border-b border-[var(--console-command-border)] px-3 py-1 font-mono text-xs text-[var(--console-command-muted)]">
           {workDir}
         </div>
       )}
@@ -207,13 +208,16 @@ function BashTool({ view }: { view: ToolView }) {
       )}
       <ToolOutputParts parts={view.outputParts} structured={view.structured} />
       {collapsed.overflow && (
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-expanded={expanded}
           type="button"
           onClick={() => setExpanded((value) => !value)}
-          className="w-full border-t border-[var(--console-command-border)] px-3 py-1.5 text-left text-[11px] text-[var(--console-command-muted)] hover:text-[var(--console-command-foreground)]"
+          className="w-full justify-start rounded-none border-0 border-t border-[var(--console-command-border)] px-3 py-1.5 text-left text-xs text-[var(--console-command-muted)] hover:text-[var(--console-command-foreground)]"
         >
           {expanded ? "Collapse output" : "Show full output"}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -278,7 +282,7 @@ function TimelineTool({ view }: { view: ToolView }) {
       >
         <span className="flex h-7 w-3.5 shrink-0 items-center justify-center" aria-hidden="true">
           {view.status === "pending" || view.status === "running" ? (
-            <Spinner size={16} className="size-4" label="Tool running" />
+            <Spinner className="size-4" label="Tool running" />
           ) : view.status === "error" ? (
             <WarningCircleIcon className="size-3.5" />
           ) : view.call.name === "read" || view.call.name === "webfetch" ? (
@@ -354,7 +358,7 @@ function CompactTool({ view }: { view: ToolView }) {
               <DetailBlock label="Input">{JSON.stringify(view.call.input, null, 2)}</DetailBlock>
             )}
             {sourceLabel(view) && (
-              <div className="text-[11px] text-muted-foreground">{sourceLabel(view)}</div>
+              <div className="text-xs text-muted-foreground">{sourceLabel(view)}</div>
             )}
           </div>
         </CollapsibleContent>
@@ -438,7 +442,7 @@ function ErrorText({ error }: { error: string }) {
 function DetailBlock({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <div className="mb-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+      <div className="mb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
         {label}
       </div>
       <pre
