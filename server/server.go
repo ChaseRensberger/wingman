@@ -397,7 +397,8 @@ func (s *Server) setupRoutes() {
 	s.registerJSONWithParameters(http.MethodGet, "/provider/{name}/models", "listProviderModels", "List provider models", nil, http.StatusOK, map[string]ModelDTO{}, projectQuery, s.handleListProviderModels)
 	s.registerJSONWithParameters(http.MethodGet, "/provider/{name}/models/{model}", "getProviderModel", "Get a provider model", nil, http.StatusOK, ModelDTO{}, projectQuery, s.handleGetProviderModel)
 
-	s.registerJSONWithParameters(http.MethodGet, "/agents", "listAgents", "List agents", nil, http.StatusOK, []api.Agent{}, projectQuery, s.handleListAgents)
+	agentQuery := []*huma.Param{projectQuery[0], queryParameter("stored", huma.TypeBoolean, "Return saved agent definitions before plugin transforms")}
+	s.registerJSONWithParameters(http.MethodGet, "/agents", "listAgents", "List agents", nil, http.StatusOK, []api.Agent{}, agentQuery, s.handleListAgents)
 	s.registerJSON(http.MethodPost, "/agents", "createAgent", "Create an agent", api.CreateAgentRequest{}, http.StatusCreated, api.Agent{}, s.handleCreateAgent)
 	s.registerJSONWithParameters(http.MethodGet, "/agents/{id}", "getAgent", "Get an agent", nil, http.StatusOK, api.Agent{}, projectQuery, s.handleGetAgent)
 	s.registerJSON(http.MethodPut, "/agents/{id}", "updateAgent", "Update an agent", api.UpdateAgentRequest{}, http.StatusOK, api.Agent{}, s.handleUpdateAgent)

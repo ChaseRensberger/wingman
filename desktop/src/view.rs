@@ -5,6 +5,10 @@ use rune::{
     text, text_input,
 };
 use serde_json::{Value, json};
+mod session;
+mod settings;
+use crate::state::session::{Panel, command_name};
+use crate::state::settings::Page;
 
 const BG: u32 = 0x191919;
 const PANEL: u32 = 0x202020;
@@ -45,9 +49,40 @@ static WING: Icon = glyph(
     "wing",
     r#"<path d="M1 6h3q1.3 0 2 1.4L8 11h2q1.3 0 2 1.4l3.4 6.5H8.6q-1.4 0-2.1-1.4L.4 6.9Q0 6 1 6ZM23 6h-3q-1.3 0-2 1.4l-4.1 7.3 2.2 4.1q1-.4 1.5-1.3L23.6 7Q24 6 23 6Z" fill="currentColor"/>"#,
 );
+static COMMAND: Icon = glyph(
+    "command",
+    r#"<path d="m5 6 6 6-6 6m8 0h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>"#,
+);
+static FOLDER: Icon = glyph(
+    "folder",
+    r#"<path d="M3 6q0-2 2-2h5l2 3h7q2 0 2 2v9q0 2-2 2H5q-2 0-2-2Z" fill="none" stroke="currentColor" stroke-width="1.6"/>"#,
+);
+
+thread_local! {
+    static LIGHT:std::cell::Cell<bool>=const{std::cell::Cell::new(false)};
+}
 
 fn c(rgb: u32) -> Color {
-    Color::srgb(rgb)
+    Color::srgb(if LIGHT.get() {
+        match rgb {
+            BG => 0xfaf9f6,
+            PANEL => 0xf1f0ec,
+            CARD => 0xeae9e4,
+            EDGE => 0xd9d8d2,
+            INK => 0x242420,
+            MUTED => 0x62625c,
+            ACCENT => 0x215c98,
+            0x90cead | 0xaff0c4 => 0x176440,
+            0xffad99 | 0xffb5a7 => 0x952d22,
+            0xffbe75 => 0x8a4b0f,
+            0x223049 => 0xe0ebfa,
+            0x20382b => 0xd9f1df,
+            0x412824 => 0xffe5df,
+            other => other,
+        }
+    } else {
+        rgb
+    })
 }
 fn label(value: impl Into<String>, size: f32, color: u32) -> El {
     text(value.into())
@@ -64,7 +99,7 @@ fn button(title: &str, action: impl Fn(&mut State, &mut Tx) + 'static) -> El {
         .gap(7.)
         .center_y()
         .radius(8.)
-        .hover(Color::WHITE.alpha(0.07))
+        .hover(c(INK).alpha(0.07))
         .on_press(action)
 }
 fn action(title: &str, f: impl Fn(&mut State, &mut Tx) + 'static) -> El {
@@ -98,6 +133,7 @@ fn sidebar(s: &State, narrow: bool) -> El {
             .catalog
             .sessions
             .iter()
+            .filter(|v| s.filter.as_ref().is_none_or(|id| *id == v.project_id))
             .filter(|v| (v.run_status == "awaiting_input") == attention)
             .peekable();
         if group.peek().is_none() {
@@ -161,7 +197,7 @@ fn sidebar(s: &State, narrow: bool) -> El {
                 ),
         )
         .child(
-            button("New session", |s, tx| s.open(String::new(), tx))
+            button("New session", State::new_session)
                 .key("new")
                 .w_full()
                 .child(icon(&PLUS, 18.).color(c(INK)))
@@ -174,7 +210,50 @@ fn sidebar(s: &State, narrow: bool) -> El {
                 .child(icon(&SEARCH, 18.).color(c(INK)))
                 .child(label("Search", 14., INK)),
         )
+        .child(
+            button("Commands", |s, tx| s.show(Some(Menu::Commands), tx))
+                .key("commands")
+                .w_full()
+                .child(icon(&COMMAND, 18.).color(c(INK)))
+                .child(label("Commands", 14., INK))
+                .child(el().grow(1.))
+                .child(label("Ctrl P", 12., MUTED)),
+        )
+        .child(
+            button("Filter by project", |s, tx| s.show(Some(Menu::Filter), tx))
+                .key("filter")
+                .w_full()
+                .child(icon(&FOLDER, 18.).color(c(INK)))
+                .child(
+                    label(
+                        match &s.filter {
+                            None => "All projects",
+                            Some(id) if id.is_empty() => "No project",
+                            Some(id) => s
+                                .catalog
+                                .projects
+                                .iter()
+                                .find(|v| v.id == *id)
+                                .map_or("All projects", |v| v.name.as_str()),
+                        }
+                        .to_owned(),
+                        14.,
+                        INK,
+                    )
+                    .grow(1.)
+                    .shrink()
+                    .truncate(),
+                )
+                .child(icon(&DOWN, 14.).color(c(MUTED))),
+        )
         .child(list)
+        .child(
+            button("Settings", |s, _| s.settings_page(Page::Home))
+                .key("settings")
+                .w_full()
+                .disabled(s.busy || s.settings.locked())
+                .child(label("Settings", 14., INK)),
+        )
         .child(
             row()
                 .h(38.)
@@ -202,19 +281,55 @@ fn sidebar(s: &State, narrow: bool) -> El {
 
 fn menu(s: &State, kind: Menu, width: f32, height: f32) -> El {
     let title = match kind {
+        Menu::Filter => "Filter sessions by project",
+        Menu::Commands => "Search commands and settings",
         Menu::Sessions => "Search sessions",
         Menu::Projects => "Search projects or enter an absolute folder path",
         Menu::Agents => "Choose agent",
         Menu::Models => "Choose model",
     };
+    let query = s.search.text.to_lowercase();
     let mut options: Vec<(&str, &str)> = match kind {
+        Menu::Commands => {
+            let mut rows = vec![
+                ("new", "New session"),
+                ("find", "Search sessions"),
+                ("agent", "Switch agent"),
+                ("model", "Switch model"),
+            ];
+            if s.current.is_some() {
+                rows.extend([
+                    ("overview", "Inspect context"),
+                    ("calls", "Inspect model calls"),
+                    ("changes", "Review changes"),
+                    ("json", "View raw messages"),
+                    ("edit", "Edit or delete session"),
+                    ("copy", "Copy session ID"),
+                    ("path", "Copy working directory"),
+                ]);
+            } else {
+                rows.push(("project", "Choose project"));
+            }
+            rows.extend(Page::ALL.iter().map(|p| (p.title(), p.title())));
+            rows
+        }
         Menu::Sessions => s
             .catalog
             .sessions
             .iter()
+            .filter(|v| {
+                query.is_empty()
+                    || v.title.to_lowercase().contains(&query)
+                    || v.id.to_lowercase().contains(&query)
+                    || v.work_dir.to_lowercase().contains(&query)
+                    || s.catalog
+                        .projects
+                        .iter()
+                        .any(|p| p.id == v.project_id && p.name.to_lowercase().contains(&query))
+            })
             .map(|v| (v.id.as_str(), v.title.as_str()))
             .collect(),
-        Menu::Projects => s
+        Menu::Projects | Menu::Filter => s
             .catalog
             .projects
             .iter()
@@ -232,8 +347,11 @@ fn menu(s: &State, kind: Menu, width: f32, height: f32) -> El {
             .map(|v| (v.as_str(), v.as_str()))
             .collect(),
     };
-    if kind == Menu::Projects {
+    if kind == Menu::Projects || kind == Menu::Filter {
         options.insert(0, ("", "No project"));
+    }
+    if kind == Menu::Filter {
+        options.insert(0, ("*", "All projects"));
     }
     if kind == Menu::Models
         && s.agents()
@@ -241,14 +359,20 @@ fn menu(s: &State, kind: Menu, width: f32, height: f32) -> El {
     {
         options.insert(0, ("", "Agent default"));
     }
-    let query = s.search.text.to_lowercase();
-    options.retain(|(id, name)| {
-        name.to_lowercase().contains(&query) || id.to_lowercase().contains(&query)
-    });
+    if kind != Menu::Sessions && !query.is_empty() {
+        options.retain(|(id, name)| {
+            name.to_lowercase().contains(&query) || id.to_lowercase().contains(&query)
+        });
+    }
     if kind == Menu::Projects && std::path::Path::new(&s.search.text).is_absolute() {
         options.insert(0, (&s.search.text, &s.search.text));
     }
-    let first = options.first().map(|(id, _)| id.to_string());
+    let selected = s.selection.min(options.len().saturating_sub(1));
+    let first = options.get(selected).map(|(id, _)| id.to_string());
+    let keys: Vec<_> = options
+        .iter()
+        .map(|(id, _)| format!("option-{id}"))
+        .collect();
     let mut list = col()
         .key("results")
         .w_full()
@@ -274,11 +398,25 @@ fn menu(s: &State, kind: Menu, width: f32, height: f32) -> El {
             .padding(12.),
         );
     }
-    for (id, name) in options {
+    if kind == Menu::Models && !s.loading_models && s.catalog.scope.models.is_empty() {
+        list = list.child(action("Manage providers", |s, _| {
+            s.settings_page(Page::Providers)
+        }));
+    }
+    if kind == Menu::Projects || kind == Menu::Filter {
+        list = list.child(
+            button("Manage projects", |s, _| s.settings_page(Page::Projects))
+                .key("manage-projects")
+                .child(label("Manage projects", 14., ACCENT)),
+        );
+    }
+    for (i, (id, name)) in options.into_iter().enumerate() {
         let title = if name.is_empty() { id } else { name };
         let identifier = id.to_owned();
         list = list.child(
             button(title, move |s, tx| choose(s, kind, identifier.clone(), tx))
+                .key(format!("option-{id}"))
+                .fill(c(if selected == i { EDGE } else { CARD }))
                 .w_full()
                 .child(label(title.to_owned(), 14., INK).shrink().truncate()),
         );
@@ -305,6 +443,22 @@ fn menu(s: &State, kind: Menu, width: f32, height: f32) -> El {
                         .grow(1.)
                         .shrink()
                         .on_edit(|s: &mut State| &mut s.search)
+                        .on_input_change(|s: &mut State, tx| {
+                            s.selection = 0;
+                            tx.scroll_to_y("results", 0.);
+                        })
+                        .on_key_preview(move |s: &mut State, ev: &KeyEvent, tx: &mut Tx| {
+                            if keys.is_empty() {
+                                return false;
+                            }
+                            s.selection = match ev.key {
+                                Key::Down => (selected + 1) % keys.len(),
+                                Key::Up => (selected + keys.len() - 1) % keys.len(),
+                                _ => return false,
+                            };
+                            tx.scroll_into_view(keys[s.selection].clone());
+                            true
+                        })
                         .on_submit(move |s: &mut State, tx| {
                             if let Some(id) = &first {
                                 choose(s, kind, id.clone(), tx)
@@ -318,6 +472,35 @@ fn menu(s: &State, kind: Menu, width: f32, height: f32) -> El {
 
 fn choose(s: &mut State, kind: Menu, id: String, tx: &mut Tx) {
     match kind {
+        Menu::Filter => {
+            s.filter = (id != "*").then_some(id.clone());
+            if s.id.is_empty() && id != "*" {
+                s.change_project(id);
+            }
+        }
+        Menu::Commands => {
+            s.show(None, tx);
+            match id.as_str() {
+                "new" => s.new_session(tx),
+                "find" => s.show(Some(Menu::Sessions), tx),
+                "agent" => s.show(Some(Menu::Agents), tx),
+                "model" => s.show(Some(Menu::Models), tx),
+                "project" => s.show(Some(Menu::Projects), tx),
+                "overview" => s.inspect(Panel::Overview, ""),
+                "calls" => s.inspect(Panel::Calls, ""),
+                "changes" => s.inspect(Panel::Changes, ""),
+                "json" => s.inspect(Panel::Messages, ""),
+                "edit" => s.inspect(Panel::Edit, ""),
+                "copy" => tx.copy(s.id.clone()),
+                "path" => tx.copy(s.directory()),
+                _ => {
+                    if let Some(page) = Page::ALL.into_iter().find(|p| p.title() == id) {
+                        s.settings_page(page);
+                    }
+                }
+            }
+            return;
+        }
         Menu::Sessions => s.open(id, tx),
         Menu::Projects => s.change_project(id),
         Menu::Agents if !s.busy => {
@@ -366,13 +549,23 @@ fn composer(s: &State, width: f32) -> El {
     };
     let run = s.current.as_ref().and_then(|v| v.run.clone());
     let submit = if let Some(id) = run {
-        button("Stop run", move |s, _| {
-            s.reply(format!("runs/{id}/abort"), Value::Null)
-        })
-        .key("stop")
-        .radius(16.)
-        .fill(c(INK))
-        .child(el().size(13., 13.).radius(3.).fill(c(BG)))
+        let mut actions = row().center_y().gap(8.);
+        if !s.input.text.trim().is_empty() {
+            actions = actions.child(
+                action("Queue", State::send)
+                    .key("queue")
+                    .disabled(s.busy || s.loading_scope || agent.is_none()),
+            );
+        }
+        actions.child(
+            button("Stop run", move |s, _| {
+                s.reply(format!("runs/{id}/abort"), Value::Null)
+            })
+            .key("stop")
+            .radius(16.)
+            .fill(c(INK))
+            .child(el().size(13., 13.).radius(3.).fill(c(BG))),
+        )
     } else {
         let enabled = !s.input.text.trim().is_empty()
             && !s.busy
@@ -392,6 +585,8 @@ fn composer(s: &State, width: f32) -> El {
         .placeholder(
             if s.id.is_empty() {
                 "What would you like to work on?"
+            } else if s.current.as_ref().is_some_and(|v| v.run.is_some()) {
+                "Queue a follow-up…"
             } else {
                 "Reply…"
             },
@@ -428,10 +623,35 @@ fn composer(s: &State, width: f32) -> El {
             .key("agent"),
         )
         .child(picker(model, Menu::Models).key("model"));
-    col()
-        .key("composer")
-        .w(width)
-        .gap(4.)
+    let mut composer = col().key("composer").w(width).gap(4.);
+    if let Some(query) = s.input.text.strip_prefix('/')
+        && !query.contains(char::is_whitespace)
+    {
+        for cmd in s
+            .commands
+            .iter()
+            .filter(|v| command_name(v).starts_with(query))
+            .take(4)
+        {
+            let name = format!("/{}", command_name(cmd));
+            let prompt = format!("{name} ");
+            composer = composer.child(
+                button(&name, move |s, tx| {
+                    s.input = TextEdit::new(prompt.clone());
+                    s.save();
+                    tx.focus("prompt", false);
+                })
+                .key(format!("slash-{name}"))
+                .child(label(name, 14., ACCENT))
+                .child(
+                    label(string(cmd, "description").to_owned(), 13., MUTED)
+                        .shrink()
+                        .truncate(),
+                ),
+            );
+        }
+    }
+    composer
         .child(
             col()
                 .w_full()
@@ -465,13 +685,33 @@ fn composer(s: &State, width: f32) -> El {
         .child(controls)
 }
 
-fn keys(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
-    if ev.is_command('k') {
+fn keys(s: &mut State, ev: &KeyEvent, tx: &mut Tx, narrow: bool) -> bool {
+    if ev.key == Key::Escape && s.drawer {
+        s.drawer = false;
+    } else if ev.key == Key::Escape && s.settings.visible {
+        settings::back(s, tx);
+    } else if ev.key == Key::Escape && s.menu.is_none() && s.inspector.visible && !s.busy {
+        s.inspector.close();
+    } else if ev.is_command('p') {
+        s.show(Some(Menu::Commands), tx);
+    } else if ev.is_command('i') && s.current.is_some() && !s.settings.visible && !s.busy {
+        if s.inspector.visible {
+            s.inspector.close();
+        } else {
+            s.inspect(Panel::Overview, "");
+        }
+    } else if ev.is_command(',') {
+        s.settings_page(Page::Home);
+    } else if ev.is_command('k') {
         s.show(Some(Menu::Sessions), tx);
     } else if ev.is_command('n') {
-        s.open(String::new(), tx);
+        s.new_session(tx);
     } else if ev.is_command('b') {
-        s.sidebar = !s.sidebar;
+        if narrow {
+            s.drawer = !s.drawer;
+        } else {
+            s.sidebar = !s.sidebar;
+        }
     } else if ev.key == Key::Escape && (s.menu.is_some() || s.drawer) {
         s.show(None, tx);
     } else {
@@ -483,6 +723,7 @@ fn keys(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
 fn permission(v: &Value, width: f32, height: f32) -> El {
     let path = format!("permission-requests/{}/reply", string(v, "id"));
     let deny = path.clone();
+    let always = path.clone();
     let resources = items(&v["resources"])
         .iter()
         .filter_map(Value::as_str)
@@ -513,13 +754,28 @@ fn permission(v: &Value, width: f32, height: f32) -> El {
                 ),
         )
         .child(
+            label(
+                "Always allow remembers this action for this session, even after restart.",
+                12.,
+                MUTED,
+            )
+            .w_full()
+            .wrap(),
+        )
+        .child(
             row()
-                .gap(8.)
+                .gap(6.)
                 .child(
                     action("Allow once", move |s, _| {
                         s.reply(path.clone(), json!({"response":"once"}))
                     })
                     .key("allow"),
+                )
+                .child(
+                    action("Always allow", move |s, _| {
+                        s.reply(always.clone(), json!({"response":"always"}))
+                    })
+                    .key("always"),
                 )
                 .child(action("Reject", move |s, _| {
                     s.reply(deny.clone(), json!({"response":"reject"}))
@@ -678,7 +934,7 @@ fn markdown(value: &str) -> El {
 
 fn tool_details(part: &Value) -> String {
     let mut details = String::new();
-    if !part["input"].is_null() {
+    if !part["input"].is_null() && items(&part["metadata"]["files"]).is_empty() {
         details.push_str(&serde_json::to_string_pretty(&part["input"]).unwrap_or_default());
         details.push('\n');
     }
@@ -697,8 +953,11 @@ fn tool_details(part: &Value) -> String {
         details.push_str("Error: ");
         details.push_str(error);
     }
-    if details.is_empty() {
-        part.to_string()
+    if !part["structured"].is_null() && details.is_empty() {
+        details = serde_json::to_string_pretty(&part["structured"]).unwrap_or_default();
+    }
+    if details.is_empty() && items(&part["metadata"]["files"]).is_empty() {
+        serde_json::to_string_pretty(part).unwrap_or_default()
     } else {
         details
     }
@@ -742,15 +1001,17 @@ fn transcript(s: &State, width: f32) -> El {
                         list = list
                             .child(markdown(string(part, "text")).key(format!("assistant-{i}-{j}")))
                     }
+                    "reasoning" if !string(part, "reasoning").is_empty() => {
+                        list = list.child(session::reasoning(
+                            s,
+                            format!("reason-{i}-{j}"),
+                            string(part, "reasoning"),
+                        ));
+                    }
                     "tool" | "tool_call" | "tool_result" => {
                         let key = format!("tool-{i}-{j}");
                         let expanded = s.expanded.contains(&key);
-                        let title = format!(
-                            "{}  {}  {}",
-                            if expanded { "−" } else { "+" },
-                            string(part, "name"),
-                            string(part, "state")
-                        );
+                        let title = session::tool_title(part, expanded);
                         let item_key = key.clone();
                         list = list.child(
                             button(&title, move |s, _| {
@@ -759,11 +1020,31 @@ fn transcript(s: &State, width: f32) -> El {
                                 }
                             })
                             .key(item_key)
-                            .child(label(title, 13., MUTED).truncate()),
+                            .child(
+                                label(
+                                    title,
+                                    13.,
+                                    if part["is_error"] == true || !string(part, "error").is_empty()
+                                    {
+                                        0xffad99
+                                    } else {
+                                        MUTED
+                                    },
+                                )
+                                .shrink()
+                                .truncate(),
+                            ),
                         );
                         if expanded {
+                            for file in items(&part["metadata"]["files"]) {
+                                list = list.child(session::diff(file));
+                            }
+                            let details = tool_details(part);
+                            if details.is_empty() {
+                                continue;
+                            }
                             list = list.child(
-                                text(tool_details(part))
+                                text(details)
                                     .key(format!("details-{i}-{j}"))
                                     .w_full()
                                     .wrap()
@@ -779,9 +1060,27 @@ fn transcript(s: &State, width: f32) -> El {
                     _ => {}
                 }
             }
+            if message["role"] == "assistant" {
+                let response = items(&message["content"])
+                    .iter()
+                    .filter(|v| v["type"] == "text")
+                    .map(|v| string(v, "text"))
+                    .collect::<Vec<_>>()
+                    .join("\n\n");
+                if !response.is_empty() {
+                    list = list.child(
+                        button("Copy response", move |_, tx| tx.copy(response.clone()))
+                            .key(format!("copy-{i}"))
+                            .child(label("Copy response", 12., MUTED)),
+                    );
+                }
+            }
         }
     } else {
         list = list.child(label("Loading session…", 14., MUTED));
+    }
+    if !s.reasoning.is_empty() {
+        list = list.child(session::reasoning(s, "thinking".into(), &s.reasoning));
     }
     if !s.streaming.is_empty() {
         list = list.child(markdown(&s.streaming).key("streaming"));
@@ -798,10 +1097,20 @@ fn transcript(s: &State, width: f32) -> El {
 }
 
 pub fn view(s: &State, cx: &mut Cx<State>) -> El {
+    LIGHT.set(
+        if s.settings.visible && s.settings.page == Page::Appearance {
+            s.settings.light
+        } else {
+            s.preferences.light
+        },
+    );
     let (w, h) = cx.window_size();
     let narrow = w < 768.;
     let side = if narrow { s.drawer } else { s.sidebar };
-    let mut root = row().w_full().h_full().fill(c(BG)).on_key_preview(keys);
+    let mut root =
+        row().w_full().h_full().fill(c(BG)).on_key_preview(
+            move |s: &mut State, ev: &KeyEvent, tx: &mut Tx| keys(s, ev, tx, narrow),
+        );
     if side {
         root = root.child(sidebar(s, narrow));
         if narrow {
@@ -831,6 +1140,12 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     if !side {
         header = header.child(toggle(narrow));
     }
+    if s.settings.visible {
+        return root.child(
+            main.child(settings::header(s, header))
+                .child(settings::body(s, width.min(700.))),
+        );
+    }
     if let Some(session) = &s.current {
         header = header
             .child(
@@ -840,8 +1155,27 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                     .truncate(),
             )
             .child(
-                button("New session", |s, tx| s.open(String::new(), tx))
-                    .child(icon(&PLUS, 18.).color(c(MUTED))),
+                button("Inspect session", |s, _| {
+                    if s.inspector.visible && !s.busy {
+                        s.inspector.close();
+                    } else {
+                        s.inspect(Panel::Overview, "");
+                    }
+                })
+                .key("inspect")
+                .child(label(
+                    "Inspect",
+                    13.,
+                    if s.inspector.visible { ACCENT } else { MUTED },
+                )),
+            )
+            .child(
+                button("Edit session", |s, _| s.inspect(Panel::Edit, ""))
+                    .key("edit-session")
+                    .child(label("•••", 14., MUTED)),
+            )
+            .child(
+                button("New session", State::new_session).child(icon(&PLUS, 18.).color(c(MUTED))),
             );
     }
     main = main.child(header);
@@ -849,6 +1183,12 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         return root.child(main.child(col().grow(1.).center().child(menu(s, kind, width, h))));
     }
     let home = s.id.is_empty();
+    let panel = s.inspector.visible && !home;
+    let split = panel && width >= 830.;
+    if panel && !split {
+        return root.child(main.child(session::panel(s, width)));
+    }
+    let width = if split { width - 388. } else { width };
     let width = width.min(if home { 656. } else { 760. });
     if home {
         main = main.child(el().key("before").grow(1.)).child(
@@ -859,13 +1199,22 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .pb(24.)
                 .child(icon(&WING, 44.).color(c(0x408fcb)))
                 .child(
-                    text("Wingman")
-                        .font(TextStyle::new(32., 580.))
-                        .color(c(INK)),
+                    text(if s.preferences.name.is_empty() {
+                        "Wingman".to_owned()
+                    } else {
+                        format!("Hello, {}", s.preferences.name)
+                    })
+                    .max_w(width - 60.)
+                    .truncate()
+                    .font(TextStyle::new(32., 580.))
+                    .color(c(INK)),
                 ),
         );
     } else {
         main = main.child(transcript(s, width));
+        if let Some(queue) = session::queue(s, width) {
+            main = main.child(queue);
+        }
         if let Some(session) = &s.current {
             if let Some(v) = &session.permission {
                 main = main.child(permission(v, width, h));
@@ -885,6 +1234,11 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .selectable(true)
                 .pb(8.),
         );
+        if s.input.text.is_empty() && s.failed_message().is_some() {
+            main = main.child(
+                action("Restore failed prompt", State::restore_failed).key("restore-failed"),
+            );
+        }
     }
     if !s.error.is_empty() || s.reconnecting {
         main = main.child(
@@ -920,8 +1274,29 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         );
     }
     main = main.child(composer(s, width));
+    if home && s.api.is_some() && !s.loading_models && s.catalog.scope.models.is_empty() {
+        main = main.child(
+            button("Connect a provider", |s, _| {
+                s.settings_page(Page::Providers)
+            })
+            .key("connect-provider")
+            .child(label("Connect a provider", 13., ACCENT)),
+        );
+    }
     if home {
         main = main.child(el().key("after").grow(1.25));
     }
-    root.child(main)
+    root = root.child(main);
+    if split {
+        root = root.child(
+            col()
+                .w(388.)
+                .h_full()
+                .center_y()
+                .fill(c(PANEL))
+                .py(14.)
+                .child(session::panel(s, 356.)),
+        );
+    }
+    root
 }

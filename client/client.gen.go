@@ -1779,6 +1779,9 @@ type ListAgentsParams struct {
 	// WorkingDirectory Project directory for runtime discovery
 	WorkingDirectory *string `form:"working_directory,omitempty" json:"working_directory,omitempty"`
 
+	// Stored Return saved agent definitions before plugin transforms
+	Stored *bool `form:"stored,omitempty" json:"stored,omitempty"`
+
 	// XWingmanClient Client identity for resource attribution and scoping
 	XWingmanClient *string `json:"X-Wingman-Client,omitempty"`
 }
@@ -5011,6 +5014,18 @@ func NewListAgentsRequest(server string, params *ListAgentsParams) (*http.Reques
 		if params.WorkingDirectory != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "working_directory", *params.WorkingDirectory, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Stored != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "stored", *params.Stored, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {

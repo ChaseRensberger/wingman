@@ -5,9 +5,13 @@ use rune::{TextEdit, Tx, Waker};
 use serde_json::{Value, json};
 use std::{collections::HashSet, sync::mpsc, time::Duration};
 use tokio::task::JoinHandle;
+pub mod session;
+pub mod settings;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Menu {
+    Filter,
+    Commands,
     Sessions,
     Projects,
     Agents,
@@ -15,15 +19,21 @@ pub enum Menu {
 }
 
 enum Update {
+    Inspection(u64, Result<Value>),
+    Edited(bool, Result<Value>),
+    Commands(u64, Vec<Value>),
+    Settings(u64, settings::Operation, Result<Value>),
     Connected(Result<(Daemon, Catalog)>),
     Scope(u64, Result<Scope>),
     Models(u64, Result<Vec<String>>),
     DraftError(bool),
-    Sessions(Vec<Item>),
+    Sessions(u64, Vec<Item>),
+    Projects(u64, u64, Result<Value>),
     Created(Result<String>),
     Sent(Result<Value>),
     Reply(Result<Value>),
     Snapshot(u64, Result<Snapshot>),
+    RetrySnapshot(u64),
     Event(u64, Value),
     Disconnected(u64),
 }
@@ -40,6 +50,12 @@ impl Sender {
 }
 
 pub struct State {
+    pub preferences: settings::Preferences,
+    pub filter: Option<String>,
+    pub inspector: session::Inspector,
+    pub commands: Vec<Value>,
+    pub reasoning: String,
+    pub settings: settings::Settings,
     pub api: Option<Daemon>,
     pub catalog: Catalog,
     pub current: Option<Snapshot>,
@@ -49,6 +65,7 @@ pub struct State {
     pub model: String,
     pub input: TextEdit,
     pub search: TextEdit,
+    pub selection: usize,
     pub answers: Vec<TextEdit>,
     pub menu: Option<Menu>,
     pub sidebar: bool,
@@ -62,6 +79,9 @@ pub struct State {
     drafts: Drafts,
     writer: Option<Writer>,
     scope_generation: u64,
+    project_generation: u64,
+    recent_generation: u64,
+    stale_snapshot: bool,
     pub loading_scope: bool,
     pub loading_models: bool,
     tracked_run: String,
@@ -81,6 +101,7 @@ impl State {
         let drafts = drafts::path().and_then(|p| drafts::load(&p));
         let failed = drafts.is_err();
         let mut state = Self::with_drafts(drafts.unwrap_or_default());
+        state.preferences = settings::Preferences::load().unwrap_or_default();
         state.draft_error = failed;
         state
     }
@@ -89,6 +110,12 @@ impl State {
         let (tx, receiver) = mpsc::channel();
         let draft = drafts.get("").cloned().unwrap_or_default();
         Self {
+            preferences: settings::Preferences::default(),
+            filter: None,
+            inspector: session::Inspector::default(),
+            commands: vec![],
+            reasoning: String::new(),
+            settings: settings::Settings::default(),
             api: None,
             catalog: Catalog::default(),
             current: None,
@@ -98,6 +125,7 @@ impl State {
             model: draft.model,
             input: TextEdit::new(draft.text),
             search: TextEdit::new(""),
+            selection: 0,
             answers: vec![],
             menu: None,
             sidebar: true,
@@ -110,6 +138,9 @@ impl State {
             drafts,
             writer: None,
             scope_generation: 0,
+            project_generation: 0,
+            recent_generation: 0,
+            stale_snapshot: false,
             loading_scope: false,
             loading_models: false,
             tracked_run: String::new(),
@@ -201,8 +232,30 @@ impl State {
         let Some(api) = self.api.clone() else {
             return;
         };
-        let directory = self
-            .current
+        let directory = self.directory();
+        self.commands.clear();
+        let id = self.id.clone();
+        self.catalog.scope = Scope::default();
+        self.loading_scope = true;
+        self.loading_models = true;
+        let generation = self.scope_generation;
+        let sender = self.sender.clone();
+        tokio::spawn(async move {
+            tokio::join!(
+                async { sender.send(Update::Scope(generation, api.scope(&directory).await)) },
+                async {
+                    sender.send(Update::Commands(
+                        generation,
+                        session::commands(&api, &id, &directory).await,
+                    ))
+                },
+                async { sender.send(Update::Models(generation, api.models(&directory).await)) }
+            );
+        });
+    }
+
+    pub fn directory(&self) -> String {
+        self.current
             .as_ref()
             .map(|v| string(&v.detail, "work_dir"))
             .filter(|v| !v.is_empty())
@@ -214,18 +267,7 @@ impl State {
                     .map(|p| p.path.as_str())
             })
             .unwrap_or(&self.project)
-            .to_owned();
-        self.catalog.scope = Scope::default();
-        self.loading_scope = true;
-        self.loading_models = true;
-        let generation = self.scope_generation;
-        let sender = self.sender.clone();
-        tokio::spawn(async move {
-            tokio::join!(
-                async { sender.send(Update::Scope(generation, api.scope(&directory).await)) },
-                async { sender.send(Update::Models(generation, api.models(&directory).await)) }
-            );
-        });
+            .to_owned()
     }
 
     pub fn agents(&self) -> impl Iterator<Item = &Item> {
@@ -257,14 +299,32 @@ impl State {
     }
 
     pub fn show(&mut self, menu: Option<Menu>, tx: &mut Tx) {
+        if self.settings.locked() {
+            return;
+        }
+        self.settings.close();
         self.menu = menu;
+        self.selection = 0;
         self.search.clear();
         self.drawer = false;
         tx.focus(if menu.is_some() { "search" } else { "prompt" }, false);
     }
 
+    pub fn new_session(&mut self, tx: &mut Tx) {
+        if self.busy || self.settings.locked() {
+            return;
+        }
+        if let Some(id) = &self.filter {
+            if id != &self.project {
+                self.model.clear();
+            }
+            self.project = id.clone();
+        }
+        self.open(String::new(), tx);
+    }
+
     pub fn open(&mut self, id: String, tx: &mut Tx) {
-        if self.busy {
+        if self.busy || self.settings.locked() {
             return;
         }
         self.show(None, tx);
@@ -277,6 +337,9 @@ impl State {
         self.generation += 1;
         self.scope_generation += 1;
         self.id = id;
+        self.inspector.close();
+        self.commands.clear();
+        self.reasoning.clear();
         self.restore();
         self.current = None;
         self.answers.clear();
@@ -289,6 +352,7 @@ impl State {
         self.live = false;
         self.reconnecting = false;
         self.refreshing = false;
+        self.stale_snapshot = false;
         self.dirty = false;
         if self.id.is_empty() {
             self.reload_scope();
@@ -321,6 +385,7 @@ impl State {
         }
         let Some(api) = self.api.clone() else { return };
         self.refreshing = true;
+        self.refresh_inspector();
         let id = self.id.clone();
         let generation = self.generation;
         let sender = self.sender.clone();
@@ -329,12 +394,14 @@ impl State {
         });
     }
 
-    fn recent(&self) {
+    fn recent(&mut self) {
         if let Some(api) = self.api.clone() {
+            self.recent_generation += 1;
+            let revision = self.recent_generation;
             let sender = self.sender.clone();
             tokio::spawn(async move {
                 if let Ok(sessions) = api.sessions().await {
-                    sender.send(Update::Sessions(sessions));
+                    sender.send(Update::Sessions(revision, sessions));
                 }
             });
         }
@@ -346,7 +413,7 @@ impl State {
             || self.loading_scope
             || !self.agents().any(|a| a.id == self.agent)
             || self.input.text.trim().is_empty()
-            || (!self.id.is_empty() && self.current.as_ref().is_none_or(|c| c.run.is_some()))
+            || (!self.id.is_empty() && self.current.is_none())
         {
             return;
         }
@@ -373,8 +440,41 @@ impl State {
         }
     }
 
+    pub fn restore_failed(&mut self, tx: &mut Tx) {
+        if self.busy || !self.input.text.is_empty() {
+            return;
+        }
+        let Some(run) = self.failed_message() else {
+            return;
+        };
+        let text = run.message.clone();
+        let agent = string(&run.agent, "id").to_owned();
+        let model = string(&run.agent, "model_ref").to_owned();
+        if self.agents().any(|v| v.id == agent) {
+            self.agent = agent;
+            self.model = model;
+        }
+        self.input = TextEdit::new(text);
+        self.save();
+        tx.focus("prompt", false);
+    }
+
+    pub fn failed_message(&self) -> Option<&crate::client::Run> {
+        let current = self.current.as_ref()?;
+        if current.run.is_some() {
+            return None;
+        }
+        current
+            .runs
+            .iter()
+            .rev()
+            .find(|r| self.tracked_run.is_empty() || self.tracked_run == r.id)
+            .filter(|r| r.status == "failed" && !r.message.is_empty() && r.action.is_empty())
+    }
+
     fn admit(&mut self, api: Daemon) {
         let id = self.id.clone();
+        let directory = self.directory();
         let draft = self.drafts.entry(id.clone()).or_default();
         draft.update(&self.input.text, &self.agent, &self.model);
         let body = json!({
@@ -394,7 +494,18 @@ impl State {
                     .context("Cannot save pending message")?
                     .await
                     .context("Draft writer stopped")??;
-                api.post(&format!("/sessions/{id}/message"), body).await
+                let (route, body) = if session::is_command(&body) {
+                    let commands = session::load_commands(&api, &id, &directory).await?;
+                    session::invocation(body, &commands)?
+                } else {
+                    ("message".into(), body)
+                };
+                let admitted = api.post(&format!("/sessions/{id}/{route}"), body).await?;
+                anyhow::ensure!(
+                    !string(&admitted, "run_id").is_empty(),
+                    "Daemon did not confirm admission"
+                );
+                Ok(admitted)
             }
             .await;
             sender.send(Update::Sent(result));
@@ -431,11 +542,17 @@ impl State {
                 };
             match kind {
                 "session.run.started" => {
+                    self.stale_snapshot = self.refreshing;
+                    self.reasoning.clear();
                     self.tracked_run = run.to_owned();
                     self.stream_run.clear();
                     self.streaming.clear();
                     self.run_error = None;
                     self.refresh();
+                }
+                "session.reasoning.delta" if matches => {
+                    self.stream_run = run.to_owned();
+                    self.reasoning.push_str(string(&event["data"], "delta"));
                 }
                 "session.text.delta" if matches => {
                     self.stream_run = run.to_owned();
@@ -446,6 +563,7 @@ impl State {
                 | "session.run.failed"
                 | "session.run.aborted" => {
                     if matches {
+                        self.reasoning.clear();
                         self.streaming.clear();
                         self.stream_run.clear();
                     }
@@ -465,7 +583,10 @@ impl State {
                 _ if kind.starts_with("session.run.")
                     || kind.starts_with("session.permission.")
                     || kind.starts_with("session.question.")
-                    || kind == "session.tool.updated" =>
+                    || matches!(
+                        kind,
+                        "session.tool.updated" | "session.tool.completed" | "session.tool.failed"
+                    ) =>
                 {
                     self.refresh()
                 }
@@ -476,6 +597,15 @@ impl State {
 
     fn apply(&mut self, update: Update, tx: &mut Tx) -> Result<()> {
         match update {
+            Update::Commands(g, commands) if g == self.scope_generation => self.commands = commands,
+            Update::Inspection(g, result) if g == self.inspector.generation => {
+                self.inspector.receive(result);
+                if self.inspector.dirty {
+                    self.refresh_inspector();
+                }
+            }
+            Update::Edited(deleted, result) => self.edited(deleted, result, tx),
+            Update::Settings(g, op, result) => self.settings_result(g, op, result, tx),
             Update::Connected(result) => {
                 self.busy = false;
                 let (api, catalog) = result?;
@@ -500,7 +630,16 @@ impl State {
                 self.catalog.scope.models = result?;
             }
             Update::DraftError(failed) => self.draft_error = failed,
-            Update::Sessions(sessions) => self.catalog.sessions = sessions,
+            Update::Sessions(g, sessions) if g == self.recent_generation => {
+                self.catalog.sessions = sessions
+            }
+            Update::Projects(revision, g, result) if revision == self.project_generation => {
+                let result = result.and_then(|value| {
+                    self.update_projects(serde_json::from_value(value.clone())?);
+                    Ok(value)
+                });
+                self.settings_result(g, settings::Operation::List, result, tx);
+            }
             Update::Created(result) => {
                 self.busy = false;
                 let id = result?;
@@ -527,7 +666,9 @@ impl State {
                 } else {
                     self.refresh();
                 }
-                if let Ok(v) = &result {
+                if let Ok(v) = &result
+                    && self.current.as_ref().is_none_or(|s| s.run.is_none())
+                {
                     self.tracked_run = string(v, "run_id").to_owned();
                     if let Some(session) = &mut self.current {
                         session.run = Some(self.tracked_run.clone());
@@ -542,13 +683,33 @@ impl State {
                 self.refresh();
                 result?;
             }
+            Update::RetrySnapshot(g) if g == self.generation && !self.refreshing => self.refresh(),
             Update::Snapshot(g, result) if g == self.generation => {
                 self.refreshing = false;
                 if self.dirty {
                     self.dirty = false;
                     self.refresh();
                 }
-                let snapshot = result?;
+                if std::mem::take(&mut self.stale_snapshot) {
+                    return Ok(());
+                }
+                let snapshot = match result {
+                    Ok(snapshot) => snapshot,
+                    Err(e) => {
+                        if !self.refreshing && self.api.is_some() {
+                            let sender = self.sender.clone();
+                            tokio::spawn(async move {
+                                tokio::time::sleep(Duration::from_secs(3)).await;
+                                sender.send(Update::RetrySnapshot(g));
+                            });
+                        }
+                        self.error = format!("Could not refresh session: {e}");
+                        return Ok(());
+                    }
+                };
+                if self.error.starts_with("Could not refresh session: ") {
+                    self.error.clear();
+                }
                 if !self.busy
                     && let Some(request) = self
                         .drafts
@@ -556,7 +717,11 @@ impl State {
                         .and_then(|d| d.request_id.as_ref())
                     && let Some(admitted) = snapshot.runs.iter().find(|r| r.request_id == *request)
                 {
-                    self.tracked_run = admitted.id.clone();
+                    if self.tracked_run.is_empty()
+                        || admitted.status != "queued" && snapshot.run.is_none()
+                    {
+                        self.tracked_run = admitted.id.clone();
+                    }
                     self.input.clear();
                     self.save();
                     self.error.clear();
@@ -565,6 +730,12 @@ impl State {
                     self.run_error = Some(failure);
                 }
                 if let Some(active) = &snapshot.run {
+                    if active != &self.tracked_run {
+                        self.streaming.clear();
+                        self.reasoning.clear();
+                        self.stream_run.clear();
+                        self.run_error = None;
+                    }
                     self.tracked_run = active.clone();
                 }
                 if self.current.as_ref().and_then(|c| c.question.as_ref())
@@ -614,6 +785,7 @@ impl State {
             Update::Disconnected(g) if g == self.generation => {
                 self.live = false;
                 self.reconnecting = true;
+                self.reasoning.clear();
                 self.streaming.clear();
                 self.stream_run.clear();
             }
@@ -715,6 +887,7 @@ mod tests {
                     status: "failed".into(),
                     error_message: "provider unavailable".into(),
                     sequence: 1,
+                    ..Run::default()
                 },
                 Run {
                     id: "other".into(),

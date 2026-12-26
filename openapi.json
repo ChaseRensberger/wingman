@@ -5664,6 +5664,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Return saved agent definitions before plugin transforms",
+            "in": "query",
+            "name": "stored",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {

@@ -73,14 +73,14 @@ pub fn load(path: &Path) -> Result<Drafts> {
         .collect()
 }
 
-fn write(path: &Path, drafts: &Drafts) -> Result<()> {
+pub(crate) fn write(path: &Path, data: &impl Serialize) -> Result<()> {
     fs::create_dir_all(path.parent().context("Missing drafts directory")?)?;
     let temp = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
     let mut options = fs::OpenOptions::new();
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     let mut file = options.create_new(true).write(true).open(&temp)?;
-    serde_json::to_writer(&mut file, drafts)?;
+    serde_json::to_writer(&mut file, data)?;
     drop(file);
     fs::rename(temp, path)?;
     Ok(())

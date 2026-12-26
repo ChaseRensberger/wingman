@@ -21,6 +21,7 @@ pub fn directory(var: &str, fallback: &str) -> Result<PathBuf> {
 
 #[derive(Clone)]
 pub struct Daemon {
+    pub version: String,
     http: Client,
     url: Url,
     user: String,
@@ -32,6 +33,9 @@ pub struct Daemon {
 #[serde(default)]
 pub struct Item {
     pub id: String,
+    #[serde(alias = "workspace_id")]
+    pub project_id: String,
+    pub work_dir: String,
     pub path: String,
     pub name: String,
     pub title: String,
@@ -52,6 +56,7 @@ pub struct Catalog {
 pub struct Scope {
     pub agents: Vec<Item>,
     pub models: Vec<String>,
+    pub tools: Vec<String>,
     pub directory_tools: Vec<String>,
 }
 
@@ -68,6 +73,9 @@ pub struct Snapshot {
 #[serde(default)]
 pub struct Run {
     pub id: String,
+    pub message: String,
+    pub action: String,
+    pub agent: Value,
     pub status: String,
     pub request_id: String,
     pub sequence: u64,
@@ -162,6 +170,7 @@ impl Daemon {
         let raw = fs::read_to_string(directory("XDG_CONFIG_HOME", ".config")?.join("service.env"))
             .context("Cannot read Wingman service credentials")?;
         let api = Self {
+            version: string(&reg, "version").into(),
             legacy: false,
             user: credential(&raw, "WINGMAN_USERNAME")?,
             password: credential(&raw, "WINGMAN_PASSWORD")?,
@@ -192,7 +201,7 @@ impl Daemon {
             .basic_auth(&self.user, Some(&self.password))
     }
 
-    async fn json(
+    pub(crate) async fn json(
         &self,
         method: Method,
         path: &str,
@@ -206,7 +215,12 @@ impl Daemon {
         if let Some(v) = body {
             request = request.json(&v);
         }
+        Self::response(request).await
+    }
+
+    async fn response(request: reqwest::RequestBuilder) -> Result<Value> {
         let response = request.send().await?;
+        let response_path = response.url().path().to_owned();
         let status = response.status();
         let data: Value = response.json().await.context("Invalid daemon response")?;
         if !status.is_success() {
@@ -214,13 +228,39 @@ impl Daemon {
                 .as_str()
                 .or(data["error"].as_str())
                 .unwrap_or("Request failed");
-            bail!("{path}: {status}: {detail}");
+            bail!("{}: {status}: {detail}", response_path);
         }
         Ok(data)
     }
 
-    async fn get(&self, path: &str) -> Result<Value> {
+    pub async fn get(&self, path: &str) -> Result<Value> {
         self.json(Method::GET, path, None, "").await
+    }
+
+    pub async fn stored_agents(&self) -> Result<Value> {
+        Self::response(
+            self.request(Method::GET, "/agents")
+                .query(&[("stored", true)])
+                .timeout(Duration::from_secs(20)),
+        )
+        .await
+    }
+
+    pub fn projects_path(&self) -> &'static str {
+        if self.legacy {
+            "/workspaces"
+        } else {
+            "/projects"
+        }
+    }
+
+    pub async fn delete_session(&self, id: &str, version: i64) -> Result<Value> {
+        Self::response(
+            self.request(Method::DELETE, &format!("/sessions/{id}"))
+                .query(&[("expected_version", version)])
+                .timeout(Duration::from_secs(20)),
+        )
+        .await
     }
 
     pub async fn post(&self, path: &str, body: Value) -> Result<Value> {
@@ -260,6 +300,10 @@ impl Daemon {
         )?;
         Ok(Scope {
             agents: serde_json::from_value(agents)?,
+            tools: items(&tools["tools"])
+                .iter()
+                .map(|v| string(v, "name").to_owned())
+                .collect(),
             directory_tools: items(&tools["tools"])
                 .iter()
                 .filter(|v| v["directory_scoped"] == true)
@@ -314,7 +358,8 @@ impl Daemon {
                 .find(|item| item["status"] == "pending")
                 .cloned()
         };
-        let runs: Vec<Run> = serde_json::from_value::<Option<_>>(r)?.unwrap_or_default();
+        let mut runs: Vec<Run> = serde_json::from_value::<Option<_>>(r)?.unwrap_or_default();
+        runs.sort_by_key(|run| run.sequence);
         Ok(Snapshot {
             detail,
             permission: pending(&p),
@@ -400,6 +445,7 @@ mod tests {
         use std::net::TcpListener;
         let listener = TcpListener::bind("127.0.0.1:0")?;
         let api = Daemon {
+            version: "test".into(),
             http: Client::builder()
                 .no_proxy()
                 .timeout(Duration::from_secs(3))

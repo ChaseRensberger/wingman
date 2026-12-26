@@ -521,6 +521,22 @@ func TestPluginTransformsRunAndDiscovery(t *testing.T) {
 	}
 }
 
+func TestStoredAgentListSkipsPluginTransforms(t *testing.T) {
+	s, _, data, client, _ := parityServer(t)
+	if err := data.CreateAgent(&store.Agent{ID: "stored", Name: "Stored", Instructions: "base"}); err != nil {
+		t.Fatal(err)
+	}
+	runtime := parityRequest(t, s, client, "GET", "/agents", nil)
+	if runtime.Code != 200 || !strings.Contains(runtime.Body.String(), "base|policy:old") || !strings.Contains(runtime.Body.String(), "virtual|old") {
+		t.Fatalf("runtime agents: %d %s", runtime.Code, runtime.Body)
+	}
+	saved := parityRequest(t, s, client, "GET", "/agents?stored=true", nil)
+	var agents []store.Agent
+	if saved.Code != 200 || json.Unmarshal(saved.Body.Bytes(), &agents) != nil || len(agents) != 1 || agents[0].ID != "stored" || agents[0].Instructions != "base" {
+		t.Fatalf("stored agents: %d %s", saved.Code, saved.Body)
+	}
+}
+
 func TestPluginAdmissionCapturesAgentAndSkills(t *testing.T) {
 	for _, id := range []string{"virtual", "stored"} {
 		for _, kind := range []string{"message", "action"} {
