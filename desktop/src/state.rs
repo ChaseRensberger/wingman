@@ -1,0 +1,805 @@
+use crate::client::{Catalog, Daemon, Item, Scope, Snapshot, string};
+use crate::drafts::{self, Drafts, Writer};
+use anyhow::{Context, Result};
+use rune::{TextEdit, Tx, Waker};
+use serde_json::{Value, json};
+use std::{collections::HashSet, sync::mpsc, time::Duration};
+use tokio::task::JoinHandle;
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Menu {
+    Sessions,
+    Projects,
+    Agents,
+    Models,
+}
+
+enum Update {
+    Connected(Result<(Daemon, Catalog)>),
+    Scope(u64, Result<Scope>),
+    Models(u64, Result<Vec<String>>),
+    DraftError(bool),
+    Sessions(Vec<Item>),
+    Created(Result<String>),
+    Sent(Result<Value>),
+    Reply(Result<Value>),
+    Snapshot(u64, Result<Snapshot>),
+    Event(u64, Value),
+    Disconnected(u64),
+}
+
+#[derive(Clone)]
+struct Sender(mpsc::Sender<Update>, Waker);
+
+impl Sender {
+    fn send(&self, update: Update) {
+        if self.0.send(update).is_ok() {
+            (self.1)();
+        }
+    }
+}
+
+pub struct State {
+    pub api: Option<Daemon>,
+    pub catalog: Catalog,
+    pub current: Option<Snapshot>,
+    pub id: String,
+    pub project: String,
+    pub agent: String,
+    pub model: String,
+    pub input: TextEdit,
+    pub search: TextEdit,
+    pub answers: Vec<TextEdit>,
+    pub menu: Option<Menu>,
+    pub sidebar: bool,
+    pub drawer: bool,
+    pub expanded: HashSet<String>,
+    pub streaming: String,
+    pub error: String,
+    pub busy: bool,
+    pub reconnecting: bool,
+    pub draft_error: bool,
+    drafts: Drafts,
+    writer: Option<Writer>,
+    scope_generation: u64,
+    pub loading_scope: bool,
+    pub loading_models: bool,
+    tracked_run: String,
+    stream_run: String,
+    pub run_error: Option<String>,
+    generation: u64,
+    live: bool,
+    refreshing: bool,
+    dirty: bool,
+    feed: Option<JoinHandle<()>>,
+    sender: Sender,
+    receiver: mpsc::Receiver<Update>,
+}
+
+impl State {
+    pub fn new() -> Self {
+        let drafts = drafts::path().and_then(|p| drafts::load(&p));
+        let failed = drafts.is_err();
+        let mut state = Self::with_drafts(drafts.unwrap_or_default());
+        state.draft_error = failed;
+        state
+    }
+
+    fn with_drafts(drafts: Drafts) -> Self {
+        let (tx, receiver) = mpsc::channel();
+        let draft = drafts.get("").cloned().unwrap_or_default();
+        Self {
+            api: None,
+            catalog: Catalog::default(),
+            current: None,
+            id: String::new(),
+            project: String::new(),
+            agent: draft.agent,
+            model: draft.model,
+            input: TextEdit::new(draft.text),
+            search: TextEdit::new(""),
+            answers: vec![],
+            menu: None,
+            sidebar: true,
+            drawer: false,
+            expanded: HashSet::new(),
+            streaming: String::new(),
+            error: String::new(),
+            busy: false,
+            reconnecting: false,
+            drafts,
+            writer: None,
+            scope_generation: 0,
+            loading_scope: false,
+            loading_models: false,
+            tracked_run: String::new(),
+            stream_run: String::new(),
+            run_error: None,
+            draft_error: false,
+            generation: 0,
+            live: false,
+            refreshing: false,
+            dirty: false,
+            feed: None,
+            sender: Sender(tx, std::sync::Arc::new(|| {})),
+            receiver,
+        }
+    }
+
+    pub fn setup(&mut self, wake: Waker) {
+        self.sender.1 = wake;
+        if !self.draft_error
+            && let Ok(path) = drafts::path()
+        {
+            let sender = self.sender.clone();
+            self.writer = Some(Writer::start(path, self.drafts.clone(), move |failed| {
+                sender.send(Update::DraftError(failed))
+            }));
+        }
+        self.connect();
+    }
+
+    pub fn connect(&mut self) {
+        if self.busy {
+            return;
+        }
+        self.busy = true;
+        self.error.clear();
+        let sender = self.sender.clone();
+        tokio::spawn(async move {
+            sender.send(Update::Connected(
+                async {
+                    let mut api = Daemon::discover().await?;
+                    let catalog = api.catalog().await?;
+                    Ok((api, catalog))
+                }
+                .await,
+            ));
+        });
+    }
+
+    pub fn save(&mut self) {
+        let key = drafts::key(&self.id, &self.project);
+        if self.input.text.is_empty() {
+            self.drafts.remove(&key);
+        } else {
+            self.drafts.entry(key.clone()).or_default().update(
+                &self.input.text,
+                &self.agent,
+                &self.model,
+            );
+        }
+        if let Some(writer) = &self.writer {
+            writer.edit(key.clone(), self.drafts.get(&key).cloned());
+        }
+    }
+
+    fn restore(&mut self) {
+        let draft = self.drafts.get(&drafts::key(&self.id, &self.project));
+        self.input = TextEdit::new(draft.map_or("", |d| &d.text));
+        if let Some(d) = draft {
+            self.agent = d.agent.clone();
+            self.model = d.model.clone();
+        }
+    }
+
+    pub fn change_project(&mut self, project: String) {
+        if self.busy || !self.id.is_empty() || self.project == project {
+            return;
+        }
+        if let Some(writer) = &self.writer {
+            writer.flush();
+        }
+        self.project = project;
+        self.model.clear();
+        self.restore();
+        self.reload_scope();
+    }
+
+    fn reload_scope(&mut self) {
+        self.scope_generation += 1;
+        let Some(api) = self.api.clone() else {
+            return;
+        };
+        let directory = self
+            .current
+            .as_ref()
+            .map(|v| string(&v.detail, "work_dir"))
+            .filter(|v| !v.is_empty())
+            .or_else(|| {
+                self.catalog
+                    .projects
+                    .iter()
+                    .find(|p| p.id == self.project)
+                    .map(|p| p.path.as_str())
+            })
+            .unwrap_or(&self.project)
+            .to_owned();
+        self.catalog.scope = Scope::default();
+        self.loading_scope = true;
+        self.loading_models = true;
+        let generation = self.scope_generation;
+        let sender = self.sender.clone();
+        tokio::spawn(async move {
+            tokio::join!(
+                async { sender.send(Update::Scope(generation, api.scope(&directory).await)) },
+                async { sender.send(Update::Models(generation, api.models(&directory).await)) }
+            );
+        });
+    }
+
+    pub fn agents(&self) -> impl Iterator<Item = &Item> {
+        let directory = !self.project.is_empty()
+            || self
+                .current
+                .as_ref()
+                .is_some_and(|c| !string(&c.detail, "work_dir").is_empty());
+        self.catalog.scope.agents.iter().filter(move |a| {
+            directory
+                || !a
+                    .tools
+                    .iter()
+                    .any(|t| self.catalog.scope.directory_tools.contains(t))
+        })
+    }
+
+    pub fn select_agent(&mut self, id: &str) {
+        let next = self
+            .agents()
+            .find(|a| a.id == id)
+            .or_else(|| self.agents().next())
+            .map(|a| a.id.clone())
+            .unwrap_or_default();
+        if self.agent != next {
+            self.model.clear();
+        }
+        self.agent = next;
+    }
+
+    pub fn show(&mut self, menu: Option<Menu>, tx: &mut Tx) {
+        self.menu = menu;
+        self.search.clear();
+        self.drawer = false;
+        tx.focus(if menu.is_some() { "search" } else { "prompt" }, false);
+    }
+
+    pub fn open(&mut self, id: String, tx: &mut Tx) {
+        if self.busy {
+            return;
+        }
+        self.show(None, tx);
+        if let Some(writer) = &self.writer {
+            writer.flush();
+        }
+        if let Some(task) = self.feed.take() {
+            task.abort();
+        }
+        self.generation += 1;
+        self.scope_generation += 1;
+        self.id = id;
+        self.restore();
+        self.current = None;
+        self.answers.clear();
+        self.expanded.clear();
+        self.streaming.clear();
+        self.stream_run.clear();
+        self.tracked_run.clear();
+        self.run_error = None;
+        self.error.clear();
+        self.live = false;
+        self.reconnecting = false;
+        self.refreshing = false;
+        self.dirty = false;
+        if self.id.is_empty() {
+            self.reload_scope();
+            return;
+        }
+        self.loading_scope = true;
+        self.refresh();
+        let Some(api) = self.api.clone() else { return };
+        let id = self.id.clone();
+        let sender = self.sender.clone();
+        let generation = self.generation;
+        self.feed = Some(tokio::spawn(async move {
+            let mut cursor = 0;
+            loop {
+                let _ = api
+                    .stream(&id, &mut cursor, |v| {
+                        sender.send(Update::Event(generation, v))
+                    })
+                    .await;
+                sender.send(Update::Disconnected(generation));
+                tokio::time::sleep(Duration::from_secs(2)).await;
+            }
+        }));
+    }
+
+    fn refresh(&mut self) {
+        if self.refreshing {
+            self.dirty = true;
+            return;
+        }
+        let Some(api) = self.api.clone() else { return };
+        self.refreshing = true;
+        let id = self.id.clone();
+        let generation = self.generation;
+        let sender = self.sender.clone();
+        tokio::spawn(async move {
+            sender.send(Update::Snapshot(generation, api.snapshot(&id).await));
+        });
+    }
+
+    fn recent(&self) {
+        if let Some(api) = self.api.clone() {
+            let sender = self.sender.clone();
+            tokio::spawn(async move {
+                if let Ok(sessions) = api.sessions().await {
+                    sender.send(Update::Sessions(sessions));
+                }
+            });
+        }
+    }
+
+    pub fn send(&mut self, tx: &mut Tx) {
+        let Some(api) = self.api.clone() else { return };
+        if self.busy
+            || self.loading_scope
+            || !self.agents().any(|a| a.id == self.agent)
+            || self.input.text.trim().is_empty()
+            || (!self.id.is_empty() && self.current.as_ref().is_none_or(|c| c.run.is_some()))
+        {
+            return;
+        }
+        if self.model.is_empty()
+            && !self
+                .agents()
+                .any(|agent| agent.id == self.agent && !agent.model_ref.is_empty())
+        {
+            self.show(Some(Menu::Models), tx);
+            return;
+        }
+        self.error.clear();
+        self.run_error = None;
+        self.busy = true;
+        if self.id.is_empty() {
+            let project = self.project.clone();
+            let message = self.input.text.clone();
+            let sender = self.sender.clone();
+            tokio::spawn(async move {
+                sender.send(Update::Created(api.create(&project, message.trim()).await));
+            });
+        } else {
+            self.admit(api);
+        }
+    }
+
+    fn admit(&mut self, api: Daemon) {
+        let id = self.id.clone();
+        let draft = self.drafts.entry(id.clone()).or_default();
+        draft.update(&self.input.text, &self.agent, &self.model);
+        let body = json!({
+            "request_id": draft.request(),
+            "message": draft.text,
+            "agent_id": draft.agent,
+            "model_ref": draft.model
+        });
+        let saved = self.writer.as_ref().map(|writer| {
+            writer.edit(id.clone(), Some(draft.clone()));
+            writer.checkpoint()
+        });
+        let sender = self.sender.clone();
+        tokio::spawn(async move {
+            let result = async {
+                saved
+                    .context("Cannot save pending message")?
+                    .await
+                    .context("Draft writer stopped")??;
+                api.post(&format!("/sessions/{id}/message"), body).await
+            }
+            .await;
+            sender.send(Update::Sent(result));
+        });
+    }
+
+    pub fn reply(&mut self, action: String, body: Value) {
+        let Some(api) = self.api.clone() else { return };
+        if self.busy {
+            return;
+        }
+        self.busy = true;
+        self.error.clear();
+        let path = format!("/sessions/{}/{action}", self.id);
+        let sender = self.sender.clone();
+        tokio::spawn(async move {
+            sender.send(Update::Reply(api.post(&path, body).await));
+        });
+    }
+
+    fn event(&mut self, event: Value) {
+        let kind = string(&event, "type");
+        if kind == "session.events.synchronized" {
+            self.live = true;
+            self.reconnecting = false;
+            self.refresh();
+        } else if self.live {
+            let run = string(&event["data"], "run_id");
+            let matches = run.is_empty()
+                || if self.stream_run.is_empty() {
+                    self.tracked_run.is_empty() || self.tracked_run == run
+                } else {
+                    self.stream_run == run
+                };
+            match kind {
+                "session.run.started" => {
+                    self.tracked_run = run.to_owned();
+                    self.stream_run.clear();
+                    self.streaming.clear();
+                    self.run_error = None;
+                    self.refresh();
+                }
+                "session.text.delta" if matches => {
+                    self.stream_run = run.to_owned();
+                    self.streaming.push_str(string(&event["data"], "delta"));
+                }
+                "session.message.created"
+                | "session.run.completed"
+                | "session.run.failed"
+                | "session.run.aborted" => {
+                    if matches {
+                        self.streaming.clear();
+                        self.stream_run.clear();
+                    }
+                    if matches && kind == "session.run.failed" {
+                        self.run_error = Some(
+                            event["data"]["error_message"]
+                                .as_str()
+                                .unwrap_or("Run failed")
+                                .to_owned(),
+                        );
+                    }
+                    if kind != "session.message.created" {
+                        self.recent();
+                    }
+                    self.refresh();
+                }
+                _ if kind.starts_with("session.run.")
+                    || kind.starts_with("session.permission.")
+                    || kind.starts_with("session.question.")
+                    || kind == "session.tool.updated" =>
+                {
+                    self.refresh()
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn apply(&mut self, update: Update, tx: &mut Tx) -> Result<()> {
+        match update {
+            Update::Connected(result) => {
+                self.busy = false;
+                let (api, catalog) = result?;
+                self.api = Some(api);
+                self.catalog = catalog;
+                if self.id.is_empty() {
+                    self.reload_scope();
+                    tx.focus("prompt", false);
+                } else {
+                    self.open(self.id.clone(), tx);
+                }
+            }
+            Update::Scope(g, result) if g == self.scope_generation => {
+                self.loading_scope = false;
+                let models = std::mem::take(&mut self.catalog.scope.models);
+                self.catalog.scope = result?;
+                self.catalog.scope.models = models;
+                self.select_agent(&self.agent.clone());
+            }
+            Update::Models(g, result) if g == self.scope_generation => {
+                self.loading_models = false;
+                self.catalog.scope.models = result?;
+            }
+            Update::DraftError(failed) => self.draft_error = failed,
+            Update::Sessions(sessions) => self.catalog.sessions = sessions,
+            Update::Created(result) => {
+                self.busy = false;
+                let id = result?;
+                let key = drafts::key("", &self.project);
+                self.drafts.remove(&key);
+                if let Some(writer) = &self.writer {
+                    writer.edit(key, None);
+                }
+                self.id = id;
+                self.busy = true;
+                self.admit(self.api.clone().context("Disconnected")?);
+            }
+            Update::Sent(result) => {
+                self.busy = false;
+                if result.is_ok() {
+                    self.input.clear();
+                    self.save();
+                    if let Some(writer) = &self.writer {
+                        writer.flush();
+                    }
+                }
+                if self.current.is_none() {
+                    self.open(self.id.clone(), tx);
+                } else {
+                    self.refresh();
+                }
+                if let Ok(v) = &result {
+                    self.tracked_run = string(v, "run_id").to_owned();
+                    if let Some(session) = &mut self.current {
+                        session.run = Some(self.tracked_run.clone());
+                    }
+                }
+                self.recent();
+                tx.focus("prompt", false);
+                result?;
+            }
+            Update::Reply(result) => {
+                self.busy = false;
+                self.refresh();
+                result?;
+            }
+            Update::Snapshot(g, result) if g == self.generation => {
+                self.refreshing = false;
+                if self.dirty {
+                    self.dirty = false;
+                    self.refresh();
+                }
+                let snapshot = result?;
+                if !self.busy
+                    && let Some(request) = self
+                        .drafts
+                        .get(&self.id)
+                        .and_then(|d| d.request_id.as_ref())
+                    && let Some(admitted) = snapshot.runs.iter().find(|r| r.request_id == *request)
+                {
+                    self.tracked_run = admitted.id.clone();
+                    self.input.clear();
+                    self.save();
+                    self.error.clear();
+                }
+                if let Some(failure) = snapshot.failure(&self.tracked_run) {
+                    self.run_error = Some(failure);
+                }
+                if let Some(active) = &snapshot.run {
+                    self.tracked_run = active.clone();
+                }
+                if self.current.as_ref().and_then(|c| c.question.as_ref())
+                    != snapshot.question.as_ref()
+                {
+                    self.answers = snapshot
+                        .question
+                        .as_ref()
+                        .map(|q| {
+                            crate::client::items(&q["questions"])
+                                .iter()
+                                .map(|_| TextEdit::new(""))
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                }
+                let initial = self.current.is_none();
+                let project = ["project_id", "workspace_id", "work_dir"]
+                    .into_iter()
+                    .map(|key| string(&snapshot.detail, key))
+                    .find(|v| !v.is_empty())
+                    .unwrap_or_default()
+                    .to_owned();
+                let reload = initial
+                    || self.project != project
+                    || self
+                        .current
+                        .as_ref()
+                        .is_some_and(|v| v.detail["work_dir"] != snapshot.detail["work_dir"]);
+                self.project = project;
+                self.current = Some(snapshot);
+                if initial && !self.drafts.contains_key(&self.id) {
+                    let call = self.current.as_ref().unwrap().detail["latest_model_call"].clone();
+                    let agent = string(&call, "agent_id");
+                    if !agent.is_empty() {
+                        self.agent = agent.to_owned();
+                    }
+                    if !string(&call, "model_ref").is_empty() {
+                        self.model = string(&call, "model_ref").to_owned();
+                    }
+                }
+                if reload {
+                    self.reload_scope();
+                }
+            }
+            Update::Event(g, v) if g == self.generation => self.event(v),
+            Update::Disconnected(g) if g == self.generation => {
+                self.live = false;
+                self.reconnecting = true;
+                self.streaming.clear();
+                self.stream_run.clear();
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    pub fn poll(&mut self, _: f64, tx: &mut Tx) -> bool {
+        let mut changed = false;
+        while let Ok(update) = self.receiver.try_recv() {
+            changed = true;
+            if let Err(e) = self.apply(update, tx) {
+                self.error = e.to_string();
+            }
+        }
+        changed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::client::Run;
+    use crate::drafts::Draft;
+
+    #[test]
+    fn new_session_uses_its_own_project_draft() {
+        let mut state = State::with_drafts(Drafts::new());
+        let mut tx = Tx::default();
+        state.change_project("alpha".into());
+        state.agent = "build".into();
+        state.model = "local/code".into();
+        state.input = TextEdit::new("edit alpha");
+        state.save();
+        state.open("session-b".into(), &mut tx);
+        state
+            .apply(
+                Update::Snapshot(
+                    state.generation,
+                    Ok(Snapshot {
+                        detail: json!({"project_id":"beta","work_dir":"/beta"}),
+                        ..Snapshot::default()
+                    }),
+                ),
+                &mut tx,
+            )
+            .unwrap();
+        state.open(String::new(), &mut tx);
+        assert_eq!(state.project, "beta");
+        assert!(state.input.text.is_empty());
+        let old = state.scope_generation;
+        state.change_project("alpha".into());
+        state
+            .apply(Update::Models(old, Ok(vec!["beta/model".into()])), &mut tx)
+            .unwrap();
+        assert!(state.catalog.scope.models.is_empty());
+        assert_eq!(state.input.text, "edit alpha");
+        assert_eq!(state.agent, "build");
+        assert_eq!(state.model, "local/code");
+    }
+
+    #[test]
+    fn unrelated_run_events_do_not_corrupt_the_stream() {
+        let mut state = State::with_drafts(Drafts::new());
+        state.live = true;
+        state.event(json!({"type":"session.text.delta","data":{"run_id":"one","delta":"hello"}}));
+        state.event(json!({"type":"session.run.aborted","data":{"run_id":"two"}}));
+        state.event(json!({"type":"session.message.created","data":{"run_id":"two"}}));
+        state.event(json!({"type":"session.text.delta","data":{"run_id":"two","delta":"other"}}));
+        state.event(json!({"type":"session.text.delta","data":{"run_id":"one","delta":" world"}}));
+        assert_eq!(state.streaming, "hello world");
+        state.event(json!({"type":"session.run.completed","data":{"run_id":"one"}}));
+        assert!(state.streaming.is_empty());
+    }
+
+    #[test]
+    fn reconcile_lost_admission_response_and_failure_while_disconnected() {
+        let mut state = State::with_drafts(Drafts::new());
+        let mut tx = Tx::default();
+        state.open("session".into(), &mut tx);
+        state.input = TextEdit::new("run tests");
+        state.save();
+        let request_id = state.drafts.get_mut("session").unwrap().request();
+        state
+            .apply(Update::Sent(Err(anyhow::anyhow!("timeout"))), &mut tx)
+            .unwrap_err();
+        assert_eq!(
+            state.drafts.get_mut("session").unwrap().request(),
+            request_id
+        );
+        state.event(json!({"type":"session.run.failed","data":{"run_id":"one"}}));
+        state.event(json!({"type":"session.events.synchronized"}));
+        let snapshot = Snapshot {
+            runs: vec![
+                Run {
+                    id: "one".into(),
+                    request_id,
+                    status: "failed".into(),
+                    error_message: "provider unavailable".into(),
+                    sequence: 1,
+                },
+                Run {
+                    id: "other".into(),
+                    status: "aborted".into(),
+                    sequence: 2,
+                    ..Run::default()
+                },
+            ],
+            ..Snapshot::default()
+        };
+        state
+            .apply(Update::Snapshot(state.generation, Ok(snapshot)), &mut tx)
+            .unwrap();
+        assert_eq!(state.run_error.as_deref(), Some("provider unavailable"));
+        assert!(state.input.text.is_empty());
+        assert!(!state.drafts.contains_key("session"));
+    }
+
+    #[test]
+    fn switching_sessions_restores_drafts_and_rejects_late_events() {
+        let mut state = State::with_drafts(Drafts::from([
+            (
+                "".to_owned(),
+                Draft {
+                    text: "first draft".to_owned(),
+                    ..Draft::default()
+                },
+            ),
+            (
+                "two".to_owned(),
+                Draft {
+                    text: "second draft".to_owned(),
+                    ..Draft::default()
+                },
+            ),
+        ]));
+        let mut tx = Tx::default();
+        assert_eq!(state.input.text, "first draft");
+        state.open("two".to_owned(), &mut tx);
+        assert_eq!(state.input.text, "second draft");
+        let old = state.generation;
+        state.open(String::new(), &mut tx);
+        state
+            .apply(
+                Update::Event(old, json!({"type":"session.events.synchronized"})),
+                &mut tx,
+            )
+            .unwrap();
+        assert!(!state.live);
+        assert_eq!(state.input.text, "first draft");
+    }
+
+    #[test]
+    fn reconnect_ignores_replay_and_replaces_partial_text() {
+        let mut state = State::with_drafts(Drafts::new());
+        let delta = json!({"type":"session.text.delta","data":{"delta":"ok"}});
+        let sync = json!({"type":"session.events.synchronized"});
+        state.event(sync.clone());
+        state.event(delta.clone());
+        assert_eq!(state.streaming, "ok");
+        state
+            .apply(Update::Disconnected(0), &mut Tx::default())
+            .unwrap();
+        state.event(delta.clone());
+        assert!(state.streaming.is_empty());
+        state.event(sync);
+        state.event(delta);
+        assert_eq!(state.streaming, "ok");
+        state.event(json!({"type":"session.message.created"}));
+        assert!(state.streaming.is_empty());
+    }
+
+    #[test]
+    fn directory_scoped_agents_need_a_project_or_folder() {
+        let mut state = State::with_drafts(Drafts::new());
+        state.catalog.scope.directory_tools.push("read".into());
+        state.catalog.scope.agents.push(Item {
+            id: "build".into(),
+            tools: vec!["read".into()],
+            ..Item::default()
+        });
+        state.select_agent("build");
+        assert!(state.agent.is_empty());
+        state.project = "project".into();
+        state.select_agent("build");
+        assert_eq!(state.agent, "build");
+    }
+}
