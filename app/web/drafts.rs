@@ -6,6 +6,24 @@ use tokio::sync::oneshot;
 
 const PREFIX: &str = "wingman-draft:";
 
+fn storage_key(key: &str) -> String {
+    format!("{PREFIX}{}", if key.is_empty() { "new:" } else { key })
+}
+
+fn decode(id: &str, data: &str) -> Option<Draft> {
+    let mut draft = serde_json::from_str::<Draft>(data).ok()?;
+    if let Ok(value) = serde_json::from_str::<serde_json::Value>(data)
+        && let Some(pending) = value.get("pending")
+        && pending["sessionId"] == id
+        && pending["message"] == draft.text
+    {
+        draft.request_id = pending["requestId"].as_str().map(str::to_owned);
+        draft.agent = crate::client::string(pending, "agentId").to_owned();
+        draft.model = crate::client::string(pending, "modelRef").to_owned();
+    }
+    Some(draft)
+}
+
 pub fn path() -> Result<web_sys::Storage> {
     storage()
 }
@@ -17,20 +35,10 @@ pub fn load(store: &web_sys::Storage) -> Result<Drafts> {
             && let Some(id) = key.strip_prefix(PREFIX)
             && let Some(data) = store.get_item(&key).ok().flatten()
         {
-            let Ok(mut draft) = serde_json::from_str::<Draft>(&data) else {
-                continue;
-            };
             let id = if id == "new:" { "" } else { id };
-            if let Ok(value) = serde_json::from_str::<serde_json::Value>(&data)
-                && let Some(pending) = value.get("pending")
-                && pending["sessionId"] == id
-                && pending["message"] == draft.text
-            {
-                draft.request_id = pending["requestId"].as_str().map(str::to_owned);
-                draft.agent = crate::client::string(pending, "agentId").to_owned();
-                draft.model = crate::client::string(pending, "modelRef").to_owned();
+            if let Some(draft) = decode(id, &data) {
+                drafts.insert(id.to_owned(), draft);
             }
-            drafts.insert(id.to_owned(), draft);
         }
     }
     Ok(drafts)
@@ -51,7 +59,7 @@ impl Writer {
         }
     }
     pub fn edit(&self, key: String, draft: Option<Draft>) {
-        let key = format!("{PREFIX}{}", if key.is_empty() { "new:" } else { &key });
+        let key = storage_key(&key);
         let failed = match draft {
             Some(value) => serde_json::to_string(&value)
                 .ok()
@@ -61,6 +69,13 @@ impl Writer {
         };
         if self.failed.replace(failed) != failed {
             (self.report)(failed);
+        }
+    }
+    pub fn remove_if_unchanged(&self, key: String, previous: &Draft) {
+        if let Ok(Some(data)) = self.store.get_item(&storage_key(&key))
+            && decode(&key, &data).as_ref() == Some(previous)
+        {
+            self.edit(key, None);
         }
     }
     pub fn flush(&self) {}

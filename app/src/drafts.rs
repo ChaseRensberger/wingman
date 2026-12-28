@@ -5,7 +5,7 @@ use std::collections::HashMap;
 #[cfg(not(target_arch = "wasm32"))]
 use tokio::sync::oneshot;
 
-#[derive(Clone, Default, Deserialize, Serialize)]
+#[derive(Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct Draft {
     pub text: String,
@@ -167,6 +167,10 @@ mod native {
 
         pub fn edit(&self, key: String, draft: Option<Draft>) {
             let _ = self.queue.send(Command::Edit(key, draft));
+        }
+
+        pub fn remove_if_unchanged(&self, key: String, _: &Draft) {
+            self.edit(key, None);
         }
 
         pub fn flush(&self) {

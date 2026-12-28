@@ -250,8 +250,9 @@ impl Daemon {
         let status = response.status();
         let data: Value = response.json().await.context("Invalid daemon response")?;
         if !status.is_success() {
-            let detail = data["detail"]
+            let detail = data["error"]["message"]
                 .as_str()
+                .or(data["detail"].as_str())
                 .or(data["error"].as_str())
                 .unwrap_or("Request failed");
             bail!("{}: {status}: {detail}", response_path);

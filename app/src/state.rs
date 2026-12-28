@@ -28,7 +28,8 @@ enum Update {
     Scope(u64, Result<Scope>),
     Models(u64, Result<Vec<String>>),
     DraftError(bool),
-    Sessions(u64, Vec<Item>),
+    RefreshSessions,
+    Sessions(u64, Result<Vec<Item>>),
     Projects(u64, u64, Result<Value>),
     Created(Result<String>),
     Sent(Result<Value>),
@@ -90,6 +91,7 @@ pub struct State {
     scope_generation: u64,
     project_generation: u64,
     recent_generation: u64,
+    recent_pending: bool,
     stale_snapshot: bool,
     pub loading_scope: bool,
     pub loading_models: bool,
@@ -157,6 +159,7 @@ impl State {
             scope_generation: 0,
             project_generation: 0,
             recent_generation: 0,
+            recent_pending: false,
             stale_snapshot: false,
             loading_scope: false,
             loading_models: false,
@@ -197,6 +200,16 @@ impl State {
                 sender.send(Update::DraftError(failed))
             }));
         }
+        let sender = self.sender.clone();
+        runtime::spawn(async move {
+            loop {
+                runtime::sleep(Duration::from_secs(2)).await;
+                if sender.0.send(Update::RefreshSessions).is_err() {
+                    break;
+                }
+                (sender.1)();
+            }
+        });
         self.connect();
     }
 
@@ -241,6 +254,14 @@ impl State {
         if let Some(d) = draft {
             self.agent = d.agent.clone();
             self.model = d.model.clone();
+        }
+    }
+
+    fn discard_submitted(&mut self, key: String) {
+        if let Some(previous) = self.drafts.remove(&key)
+            && let Some(writer) = &self.writer
+        {
+            writer.remove_if_unchanged(key, &previous);
         }
     }
 
@@ -460,13 +481,12 @@ impl State {
 
     fn recent(&mut self) {
         if let Some(api) = self.api.clone() {
+            self.recent_pending = true;
             self.recent_generation += 1;
             let revision = self.recent_generation;
             let sender = self.sender.clone();
             runtime::spawn(async move {
-                if let Ok(sessions) = api.sessions().await {
-                    sender.send(Update::Sessions(revision, sessions));
-                }
+                sender.send(Update::Sessions(revision, api.sessions().await));
             });
         }
     }
@@ -554,10 +574,11 @@ impl State {
         let sender = self.sender.clone();
         runtime::spawn(async move {
             let result = async {
-                saved
-                    .context("Cannot save pending message")?
-                    .await
-                    .context("Draft writer stopped")??;
+                if let Some(saved) = saved
+                    && !matches!(saved.await, Ok(Ok(())))
+                {
+                    sender.send(Update::DraftError(true));
+                }
                 let (route, body) = if session::is_command(&body) {
                     let commands = session::load_commands(&api, &id, &directory).await?;
                     session::invocation(body, &commands)?
@@ -673,6 +694,8 @@ impl State {
             Update::Connected(result) => {
                 self.busy = false;
                 let (api, catalog) = result?;
+                self.recent_generation += 1;
+                self.recent_pending = false;
                 self.api = Some(api);
                 self.catalog = catalog;
                 #[cfg(target_arch = "wasm32")]
@@ -699,8 +722,12 @@ impl State {
                 self.catalog.scope.models = result?;
             }
             Update::DraftError(failed) => self.draft_error = failed,
-            Update::Sessions(g, sessions) if g == self.recent_generation => {
-                self.catalog.sessions = sessions
+            Update::RefreshSessions if !self.recent_pending => self.recent(),
+            Update::Sessions(g, result) if g == self.recent_generation => {
+                self.recent_pending = false;
+                if let Ok(sessions) = result {
+                    self.catalog.sessions = sessions;
+                }
             }
             Update::Projects(revision, g, result) if revision == self.project_generation => {
                 let result = result.and_then(|value| {
@@ -713,10 +740,7 @@ impl State {
                 self.busy = false;
                 let id = result?;
                 let key = drafts::key("", &self.project);
-                self.drafts.remove(&key);
-                if let Some(writer) = &self.writer {
-                    writer.edit(key, None);
-                }
+                self.discard_submitted(key);
                 self.back.push((String::new(), self.project.clone()));
                 self.forward.clear();
                 self.id = id;
@@ -727,7 +751,7 @@ impl State {
                 self.busy = false;
                 if result.is_ok() {
                     self.input.clear();
-                    self.save();
+                    self.discard_submitted(self.id.clone());
                     if let Some(writer) = &self.writer {
                         writer.flush();
                     }
@@ -794,7 +818,7 @@ impl State {
                         self.tracked_run = admitted.id.clone();
                     }
                     self.input.clear();
-                    self.save();
+                    self.discard_submitted(self.id.clone());
                     self.error.clear();
                 }
                 if let Some(failure) = snapshot.failure(&self.tracked_run) {

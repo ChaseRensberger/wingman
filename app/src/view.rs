@@ -878,7 +878,12 @@ fn permission(v: &Value, width: f32, height: f32) -> El {
         )
         .child(
             label(
-                "Always allow remembers this action for this session, even after restart.",
+                if matches!(string(v, "action"), "read" | "edit")
+                    && items(&v["resources"]).iter().any(|r| r.as_str().is_some_and(|s| s.ends_with("/*"))) {
+                    "Always allow includes all files and subfolders under /* for this session, even after restart."
+                } else {
+                    "Always allow remembers this action for this session, even after restart."
+                },
                 12.,
                 MUTED,
             )

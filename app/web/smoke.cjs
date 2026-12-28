@@ -55,6 +55,48 @@ async function smoke() {
     await page.waitForFunction(() => document.querySelector("textarea")?.value === "Saved in browser");
     await page.goForward();
     await page.waitForURL(`${origin}/app/sessions/${id}`);
+    const background = await fetch(`${origin}/sessions`, {
+      method: "POST", headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Created elsewhere" }),
+    });
+    assert.equal(background.status, 201);
+    await page.waitForFunction(() => document.body.innerText.includes("Created elsewhere"));
+    for (const blocked of [false, true]) {
+      const context = await browser.newContext({
+        httpCredentials: { username: "wingman", password }, serviceWorkers: "block",
+      });
+      const chat = await context.newPage();
+      chat.on("pageerror", error => errors.push(error.message));
+      if (blocked) {
+        await chat.addInitScript(() => Object.defineProperty(window, "localStorage", {
+          get() { throw new DOMException("Blocked", "SecurityError"); },
+        }));
+      }
+      await chat.route(`${origin}/agents`, route => route.fulfill({
+        json: [{ id: "test", name: "Test agent", model_ref: "test/model" }],
+      }));
+      const endpoint = `${origin}/sessions/${id}/message`;
+      const key = `wingman-draft:${id}`;
+      const other = await context.newPage();
+      await other.goto(`${origin}/health`);
+      await chat.route(endpoint, async route => {
+        if (!blocked) {
+          await other.evaluate(key => localStorage.setItem(key, JSON.stringify({ text: "Newer edit" })), key);
+        }
+        await route.fulfill({ json: { run_id: "test-run" } });
+      });
+      await chat.goto(`${origin}/app/sessions/${id}`);
+      await chat.waitForFunction(() => document.body.innerText.includes("Test agent"));
+      await chat.keyboard.type("Send without a provider");
+      const sent = chat.waitForRequest(endpoint);
+      await chat.keyboard.press("Enter");
+      assert.equal((await sent).postDataJSON().message, "Send without a provider");
+      await chat.waitForFunction(() => document.querySelector("textarea")?.value === "");
+      if (!blocked) {
+        assert.equal(await other.evaluate(key => JSON.parse(localStorage.getItem(key)).text, key), "Newer edit");
+      }
+      await context.close();
+    }
     await page.evaluate(async () => { await navigator.serviceWorker.ready; });
     await page.setViewportSize({ width: 375, height: 730 });
     await page.reload();
