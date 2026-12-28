@@ -329,11 +329,11 @@ func followRun(ctx context.Context, sdk *client.SDK, out *runOutput, stderr io.W
 			return fmt.Errorf("%s: %s", event.Type, data.ErrorMessage)
 		case api.SessionEventQuestionPending:
 			if event.Data.(*api.QuestionEventData).RunID == out.RunID {
-				fmt.Fprintln(stderr, "Question pending; open wingman console to respond")
+				fmt.Fprintln(stderr, "Question pending; open wingman app to respond")
 			}
 		case api.SessionEventPermissionRequested:
 			if event.Data.(*api.PermissionEventData).RunID == out.RunID {
-				fmt.Fprintln(stderr, "Permission requested; open wingman console to respond")
+				fmt.Fprintln(stderr, "Permission requested; open wingman app to respond")
 			}
 		case api.SessionEventEventsResyncRequired:
 			return errors.New("run stream requires resynchronization; inspect the session with wingman session get")

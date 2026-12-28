@@ -161,8 +161,9 @@ func newCommand(cfg daemonconfig.Config) *cli.Command {
 			},
 			clientsCommand(),
 			{
-				Name:      "console",
-				Usage:     "Open the managed daemon console",
+				Name:      "app",
+				Aliases:   []string{"console"},
+				Usage:     "Open the Wingman app in your browser",
 				ArgsUsage: "[directory]",
 				Arguments: []cli.Argument{
 					&cli.StringArgs{Name: "directory", Max: 1},
@@ -209,7 +210,7 @@ func serveFlags(cfg daemonconfig.Config) []cli.Flag {
 		},
 		&cli.StringFlag{
 			Name:  "console-dev-url",
-			Usage: "Proxy /console to a Vite dev server URL",
+			Usage: "Proxy /console to a development server URL",
 		},
 		&cli.BoolFlag{
 			Name:  "ephemeral",

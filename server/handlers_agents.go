@@ -59,6 +59,19 @@ func (s *Server) handleListAgents(w http.ResponseWriter, r *http.Request) {
 		s.ephemeralNotImplemented(w)
 		return
 	}
+	if r.URL.Query().Get("stored") == "true" {
+		if _, err := s.resolveClientID(r); err != nil {
+			s.writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		agents, err := s.store.ListAgents()
+		if err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, apiAgents(agents))
+		return
+	}
 	activation, release, err := s.requestPluginActivation(r, r.URL.Query().Get("working_directory"))
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, err.Error())

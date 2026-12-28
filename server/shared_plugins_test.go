@@ -18,7 +18,7 @@ import (
 )
 
 func TestSharedPluginActionRequestPaths(t *testing.T) {
-	for _, workflow := range []string{"production", "proxied-development", "vite-development"} {
+	for _, workflow := range []string{"production", "proxied-development"} {
 		t.Run(workflow, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
 			defer cancel()
@@ -58,9 +58,6 @@ func TestSharedPluginActionRequestPaths(t *testing.T) {
 			host := httptest.NewServer(s)
 			defer host.Close()
 			target := host.URL
-			if workflow == "vite-development" {
-				target = recoveryViteProxy(t, host.URL)
-			}
 			admit := func(action, agent string, want int) api.ActionSessionResponse {
 				t.Helper()
 				body := `{"request_id":"agent-action-` + agent + `","agent_id":"` + agent + `"}`

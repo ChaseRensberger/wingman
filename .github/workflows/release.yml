@@ -50,9 +50,11 @@ jobs:
           tarball=$(bash scripts/pack-client-release.sh "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP/npm-release")
           bash scripts/test-client-package.sh "$tarball"
 
-      - name: Build Console assets
-        working-directory: web
-        run: bun run build:console
+      - name: Build Rune app
+        run: |
+          rustup target add wasm32-unknown-unknown
+          bash scripts/install-wasm-bindgen.sh
+          python3 app/web/build.py
 
       - name: Publish release artifacts
         uses: goreleaser/goreleaser-action@v6

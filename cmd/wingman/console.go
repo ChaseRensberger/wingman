@@ -21,7 +21,7 @@ type consoleDaemonClient interface {
 
 func consoleTargetURL(ctx context.Context, client consoleDaemonClient, directories []string) (string, error) {
 	if len(directories) == 0 {
-		return resolveURL(client.URL(), "/console")
+		return resolveURL(client.URL(), "/app/")
 	}
 	dir, err := session.ResolveWorkDir(directories[0])
 	if err != nil {
@@ -60,7 +60,7 @@ func consoleTargetURL(ctx context.Context, client consoleDaemonClient, directori
 			return "", fmt.Errorf("create project: %w", err)
 		}
 	}
-	return resolveURL(client.URL(), "/console/sessions/new?"+url.Values{"project": {project.ID}}.Encode())
+	return resolveURL(client.URL(), "/app/sessions/new?"+url.Values{"project": {project.ID}}.Encode())
 }
 
 func consoleProjectForDirectory(projects []api.Project, dir string) (api.Project, bool) {

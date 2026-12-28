@@ -76,7 +76,7 @@ func (f *fakeConsoleDaemonClient) DoJSON(_ context.Context, method, path string,
 func TestConsoleCommandOpensHome(t *testing.T) {
 	client := &fakeConsoleDaemonClient{}
 	target := runTestConsoleCommand(t, client)
-	if target != client.URL()+"/console" || len(client.calls) != 0 {
+	if target != client.URL()+"/app/" || len(client.calls) != 0 {
 		t.Fatalf("target = %q, calls = %#v", target, client.calls)
 	}
 }
@@ -86,7 +86,7 @@ func TestConsoleCommandCreatesProjectForCurrentDirectory(t *testing.T) {
 	t.Chdir(dir)
 	client := &fakeConsoleDaemonClient{}
 	target := runTestConsoleCommand(t, client, ".")
-	if target != client.URL()+"/console/sessions/new?project=ws_new" {
+	if target != client.URL()+"/app/sessions/new?project=ws_new" {
 		t.Fatalf("target = %q", target)
 	}
 	if len(client.calls) != 2 || client.calls[1].method != http.MethodPost {
@@ -114,7 +114,7 @@ func TestConsoleCommandReusesProjectByPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if parsed.Path != "/console/sessions/new" || parsed.Query().Get("project") != "ws/a & b" || len(client.calls) != 1 {
+	if parsed.Path != "/app/sessions/new" || parsed.Query().Get("project") != "ws/a & b" || len(client.calls) != 1 {
 		t.Fatalf("target = %q, calls = %#v", target, client.calls)
 	}
 }

@@ -50,7 +50,7 @@ func runConsoleWithClient(ctx context.Context, cmd *cli.Command, client consoleD
 		return err
 	}
 	if err := runBrowserCommand(ctx, name, consoleURL); err != nil {
-		return fmt.Errorf("open console URL %s: %w", consoleURL, err)
+		return fmt.Errorf("open app URL %s: %w", consoleURL, err)
 	}
 	return nil
 }
@@ -93,7 +93,7 @@ func browserCommandName(goos string) (string, error) {
 	case "darwin":
 		return "open", nil
 	default:
-		return "", fmt.Errorf("wingman console supports Linux and macOS only")
+		return "", fmt.Errorf("wingman app supports Linux and macOS only")
 	}
 }
 

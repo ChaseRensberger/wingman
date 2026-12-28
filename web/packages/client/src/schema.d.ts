@@ -2799,6 +2799,8 @@ export interface operations {
             query?: {
                 /** @description Project directory for runtime discovery */
                 working_directory?: string;
+                /** @description Return saved agent definitions before plugin transforms */
+                stored?: boolean;
             };
             header?: {
                 /** @description Client identity for resource attribution and scoping */

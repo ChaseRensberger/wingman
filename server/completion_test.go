@@ -18,7 +18,7 @@ import (
 )
 
 func TestCompletionRequestPathsAndRestart(t *testing.T) {
-	for _, workflow := range []string{"production", "proxied-development", "vite-development"} {
+	for _, workflow := range []string{"production", "proxied-development"} {
 		t.Run(workflow, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
 			defer cancel()
@@ -66,9 +66,6 @@ func TestCompletionRequestPathsAndRestart(t *testing.T) {
 			defer host.Close()
 			defer func() { _ = server.Close(context.Background()) }()
 			target := host.URL
-			if workflow == "vite-development" {
-				target = recoveryViteProxy(t, host.URL)
-			}
 			request := func(method, path string, input any, clientID string, auth bool) (int, []byte) {
 				t.Helper()
 				body, _ := json.Marshal(input)
@@ -134,10 +131,8 @@ func TestCompletionRequestPathsAndRestart(t *testing.T) {
 			path := "/sessions/ses_completion/runs/" + runID + "/completion"
 			candidateID := pending.Completions[0].CandidateID
 			reply := api.CompletionReplyRequest{CandidateID: candidateID, Decision: api.CompletionDecision{Action: "continue", Feedback: "fix tests"}}
-			if workflow != "vite-development" {
-				if status, _ := request("POST", path, reply, "", false); status != 401 {
-					t.Fatalf("unauthenticated reply=%d", status)
-				}
+			if status, _ := request("POST", path, reply, "", false); status != 401 {
+				t.Fatalf("unauthenticated reply=%d", status)
 			}
 			if status, output := request("POST", path, reply, other.ID, true); status != 403 {
 				t.Fatalf("cross-client reply=%d %s", status, output)
@@ -159,9 +154,6 @@ func TestCompletionRequestPathsAndRestart(t *testing.T) {
 			host = httptest.NewServer(server)
 			defer host.Close()
 			target = host.URL
-			if workflow == "vite-development" {
-				target = recoveryViteProxy(t, host.URL)
-			}
 			await("ses_completion", runID, store.SessionRunStatusAwaitingCompletion)
 			for range 2 {
 				if status, output := request("POST", path, reply, "", true); status != 200 {

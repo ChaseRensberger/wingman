@@ -6,12 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
-	"path"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -36,7 +34,6 @@ import (
 	"github.com/chaserensberger/wingman/plugins/orientation"
 	"github.com/chaserensberger/wingman/question"
 	"github.com/chaserensberger/wingman/store"
-	consoleui "github.com/chaserensberger/wingman/web/apps/console"
 )
 
 type Server struct {
@@ -397,7 +394,8 @@ func (s *Server) setupRoutes() {
 	s.registerJSONWithParameters(http.MethodGet, "/provider/{name}/models", "listProviderModels", "List provider models", nil, http.StatusOK, map[string]ModelDTO{}, projectQuery, s.handleListProviderModels)
 	s.registerJSONWithParameters(http.MethodGet, "/provider/{name}/models/{model}", "getProviderModel", "Get a provider model", nil, http.StatusOK, ModelDTO{}, projectQuery, s.handleGetProviderModel)
 
-	s.registerJSONWithParameters(http.MethodGet, "/agents", "listAgents", "List agents", nil, http.StatusOK, []api.Agent{}, projectQuery, s.handleListAgents)
+	agentQuery := []*huma.Param{projectQuery[0], queryParameter("stored", huma.TypeBoolean, "Return saved agent definitions before plugin transforms")}
+	s.registerJSONWithParameters(http.MethodGet, "/agents", "listAgents", "List agents", nil, http.StatusOK, []api.Agent{}, agentQuery, s.handleListAgents)
 	s.registerJSON(http.MethodPost, "/agents", "createAgent", "Create an agent", api.CreateAgentRequest{}, http.StatusCreated, api.Agent{}, s.handleCreateAgent)
 	s.registerJSONWithParameters(http.MethodGet, "/agents/{id}", "getAgent", "Get an agent", nil, http.StatusOK, api.Agent{}, projectQuery, s.handleGetAgent)
 	s.registerJSON(http.MethodPut, "/agents/{id}", "updateAgent", "Update an agent", api.UpdateAgentRequest{}, http.StatusOK, api.Agent{}, s.handleUpdateAgent)
@@ -471,6 +469,8 @@ func (s *Server) allowedMethods(routePath string) []string {
 }
 
 func (s *Server) mountWebUI() {
+	s.router.Handle("/app", http.RedirectHandler("/app/", http.StatusTemporaryRedirect))
+	s.router.Handle("/app/*", http.HandlerFunc(serveApp))
 	if s.consoleDevURL != "" {
 		devURL, err := url.Parse(s.consoleDevURL)
 		if err != nil {
@@ -484,27 +484,8 @@ func (s *Server) mountWebUI() {
 		return
 	}
 
-	dist, err := fs.Sub(consoleui.Dist, consoleui.DistRoot)
-	if err != nil {
-		s.logger.Error("web UI unavailable", "error", err)
-		return
-	}
-	files := http.FileServer(http.FS(dist))
-	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		servePath := strings.TrimPrefix(r.URL.Path, "/console")
-		if servePath == "" || servePath == "/" {
-			servePath = "/"
-		}
-		name := strings.TrimPrefix(path.Clean(servePath), "/")
-		if stat, err := fs.Stat(dist, name); err != nil || stat.IsDir() {
-			servePath = "/"
-		}
-		r2 := r.Clone(r.Context())
-		r2.URL.Path = servePath
-		files.ServeHTTP(w, r2)
-	})
-	s.router.Handle("/console", handler)
-	s.router.Handle("/console/*", handler)
+	s.router.Handle("/console", http.RedirectHandler("/console/", http.StatusTemporaryRedirect))
+	s.router.Handle("/console/*", http.HandlerFunc(serveApp))
 }
 
 // Ephemeral reports whether the server was created with a nil store,

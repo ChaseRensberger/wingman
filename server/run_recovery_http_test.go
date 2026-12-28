@@ -1,18 +1,12 @@
 package server
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"strings"
 	"testing"
-	"time"
 
 	"github.com/chaserensberger/wingman/api"
 	"github.com/chaserensberger/wingman/store"
@@ -20,7 +14,7 @@ import (
 )
 
 func TestRunCancellationRequestPaths(t *testing.T) {
-	for _, workflow := range []string{"production", "proxied-development", "vite-development"} {
+	for _, workflow := range []string{"production", "proxied-development"} {
 		t.Run(workflow, func(t *testing.T) {
 			frontend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				t.Errorf("API request reached the frontend: %s", r.URL.Path)
@@ -40,9 +34,6 @@ func TestRunCancellationRequestPaths(t *testing.T) {
 			host := httptest.NewServer(server)
 			defer host.Close()
 			target := host.URL
-			if workflow == "vite-development" {
-				target = recoveryViteProxy(t, host.URL)
-			}
 			for _, specific := range []bool{false, true} {
 				sid := fmt.Sprintf("ses_cancel_%t", specific)
 				if err := data.CreateSession(&store.Session{ID: sid, ClientID: owner.ID}); err != nil {
@@ -66,18 +57,16 @@ func TestRunCancellationRequestPaths(t *testing.T) {
 					path = "/sessions/" + sid + "/runs/" + admitted.Run.ID + "/abort"
 				}
 				request, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, target+path, nil)
-				if workflow != "vite-development" {
-					response, err := http.DefaultClient.Do(request)
-					if err != nil {
-						t.Fatal(err)
-					}
-					response.Body.Close()
-					if response.StatusCode != http.StatusUnauthorized {
-						t.Fatalf("unauthenticated cancellation = %d", response.StatusCode)
-					}
-					request.SetBasicAuth("test", "recovery-test-password")
-				}
 				response, err := http.DefaultClient.Do(request)
+				if err != nil {
+					t.Fatal(err)
+				}
+				response.Body.Close()
+				if response.StatusCode != http.StatusUnauthorized {
+					t.Fatalf("unauthenticated cancellation = %d", response.StatusCode)
+				}
+				request.SetBasicAuth("test", "recovery-test-password")
+				response, err = http.DefaultClient.Do(request)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -98,9 +87,7 @@ func TestRunCancellationRequestPaths(t *testing.T) {
 					t.Fatalf("cancel = %d, context = %v", response.StatusCode, runCtx.Err())
 				}
 				request, _ = http.NewRequestWithContext(t.Context(), http.MethodGet, target+"/sessions/"+sid+"/runs/"+admitted.Run.ID, nil)
-				if workflow != "vite-development" {
-					request.SetBasicAuth("test", "recovery-test-password")
-				}
+				request.SetBasicAuth("test", "recovery-test-password")
 				response, err = http.DefaultClient.Do(request)
 				if err != nil {
 					t.Fatal(err)
@@ -113,67 +100,5 @@ func TestRunCancellationRequestPaths(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func recoveryViteProxy(t *testing.T, target string) string {
-	t.Helper()
-	bun, err := exec.LookPath("bun")
-	if err != nil {
-		t.Skip("Bun is required for Vite proxy verification")
-	}
-	root, err := filepath.Abs("../web/apps/console")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, "wingman"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	registration, _ := json.Marshal(map[string]string{"url": target})
-	if err := os.WriteFile(filepath.Join(dir, "wingman", "registration.json"), registration, 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "wingman", "service.env"), []byte("WINGMAN_USERNAME='test'\nWINGMAN_PASSWORD='recovery-test-password'\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	command := exec.Command(bun, "-e", `
-import {createServer, loadConfigFromFile} from "vite";
-const loaded = await loadConfigFromFile({command:"serve", mode:"development"}, "vite.config.ts");
-const server = await createServer({configFile:false, root:process.env.PROXY_CACHE, cacheDir:process.env.PROXY_CACHE, publicDir:false, optimizeDeps:{noDiscovery:true, include:[]}, server:{host:"127.0.0.1", port:0, proxy:loaded.config.server.proxy}});
-await server.listen();
-console.log("RECOVERY_PROXY="+server.resolvedUrls.local[0]);
-`)
-	command.Dir = root
-	command.Env = append(os.Environ(), "XDG_STATE_HOME="+dir, "XDG_CONFIG_HOME="+dir, "PROXY_CACHE="+filepath.Join(dir, "cache"))
-	stdout, err := command.StdoutPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	command.Stderr = os.Stderr
-	if err := command.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = command.Process.Kill(); _ = command.Wait() })
-	ready := make(chan string, 1)
-	go func() {
-		scanner := bufio.NewScanner(stdout)
-		for scanner.Scan() {
-			if url, ok := strings.CutPrefix(scanner.Text(), "RECOVERY_PROXY="); ok {
-				ready <- strings.TrimRight(url, "/")
-				return
-			}
-		}
-		ready <- ""
-	}()
-	select {
-	case url := <-ready:
-		if url == "" {
-			t.Fatal("Vite proxy did not start")
-		}
-		return url
-	case <-time.After(30 * time.Second):
-		t.Fatal("Vite proxy startup timed out")
-		return ""
 	}
 }
