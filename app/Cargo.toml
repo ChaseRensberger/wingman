@@ -1,0 +1,39 @@
+[package]
+name = "wingman-app"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "wingman-desktop"
+path = "desktop/main.rs"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec" }
+tokio = { version = "1", features = ["rt-multi-thread", "time"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec", default-features = false, features = ["a11y-tree","cpu-boot","embedded-fonts","partial-damage","retained-paint","text-edit","text-selection","web-browser","png","svg"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["Window","Location","History","Storage","Event","EventTarget"] }
+gloo-timers = { version = "0.3", features = ["futures"] }
+uuid = { version = "1", features = ["js"] }
+
+[dependencies]
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec", default-features = false, features = ["markdown", "syntax"] }
+anyhow = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream"] }
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+uuid = { version = "1", features = ["v4"] }
+tokio = { version = "1", features = ["macros", "sync"] }
+futures-util = "0.3"
+eventsource-stream = "0.2"
+
+[profile.dev]
+debug = 0

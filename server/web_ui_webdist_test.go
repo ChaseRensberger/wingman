@@ -3,45 +3,52 @@
 package server
 
 import (
-	"io/fs"
+	"compress/gzip"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	consoleui "github.com/chaserensberger/wingman/web/apps/console"
 )
 
-func TestEmbeddedConsoleServesUnderscoreRouteChunks(t *testing.T) {
-	dist, err := fs.Sub(consoleui.Dist, consoleui.DistRoot)
-	if err != nil {
-		t.Fatal(err)
-	}
-	entries, err := fs.ReadDir(dist, "assets")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	asset := ""
-	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), "_") && strings.HasSuffix(entry.Name(), ".js") {
-			asset = entry.Name()
-			break
-		}
-	}
-	if asset == "" {
-		t.Fatal("embedded console has no underscore-prefixed route chunk")
-	}
-
-	s := New(Config{})
+func TestEmbeddedRuneApp(t *testing.T) {
+	s := New(Config{Password: "secret"})
 	t.Cleanup(func() { _ = s.Close(t.Context()) })
-	response := httptest.NewRecorder()
-	s.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/console/assets/"+asset, nil))
-
-	if response.Code != http.StatusOK {
-		t.Fatalf("route chunk status = %d, body = %s", response.Code, response.Body.String())
-	}
-	if strings.HasPrefix(response.Header().Get("Content-Type"), "text/html") {
-		t.Fatalf("route chunk content type = %q", response.Header().Get("Content-Type"))
+	for _, base := range []string{"/app/", "/console/"} {
+		for _, test := range []struct{ path, encoding, kind, contains string }{
+			{"sessions/new?project=example", "", "text/html", base + "start.js"},
+			{"index.html", "", "text/html", base + "manifest.json"},
+			{"app.js", "gzip", "javascript", "WebAssembly"},
+			{"app_bg.wasm", "gzip", "application/wasm", "\x00asm"},
+			{"highlights.wasm", "gzip;q=0", "application/wasm", "\x00asm"},
+			{"sw.js", "", "javascript", "wingman"},
+		} {
+			path := base + test.path
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			response := httptest.NewRecorder()
+			s.ServeHTTP(response, req)
+			if response.Code != 401 {
+				t.Fatalf("%s: unauthenticated status %d", path, response.Code)
+			}
+			req.SetBasicAuth("wingman", "secret")
+			req.Header.Set("Accept-Encoding", test.encoding)
+			response = httptest.NewRecorder()
+			s.ServeHTTP(response, req)
+			if response.Code != 200 || !strings.Contains(response.Header().Get("Content-Type"), test.kind) || (response.Header().Get("Content-Encoding") == "gzip") != (test.encoding == "gzip") {
+				t.Fatalf("%s: status %d headers %v", path, response.Code, response.Header())
+			}
+			var reader io.Reader = response.Body
+			if test.encoding == "gzip" {
+				gz, err := gzip.NewReader(reader)
+				if err != nil {
+					t.Fatal(err)
+				}
+				reader = gz
+			}
+			body, err := io.ReadAll(io.LimitReader(reader, 1<<20))
+			if err != nil || !strings.Contains(string(body), test.contains) {
+				t.Fatalf("%s: missing %q: %v", path, test.contains, err)
+			}
+		}
 	}
 }

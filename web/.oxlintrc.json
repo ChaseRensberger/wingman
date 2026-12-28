@@ -31,16 +31,6 @@
   },
   "overrides": [
     {
-      "files": ["apps/desktop/**/*.ts", "apps/desktop/**/*.test.ts"],
-      "env": {
-        "browser": false,
-        "node": false
-      },
-      "globals": {
-        "Deno": "readonly"
-      }
-    },
-    {
       "files": ["**/*.test.ts", "**/*.test.tsx"],
       "globals": {
         "describe": "readonly",
@@ -51,7 +41,7 @@
       }
     },
     {
-      "files": ["apps/console/src/routes/**/*.tsx", "apps/hero/src/routes/**/*.tsx"],
+      "files": ["apps/hero/src/routes/**/*.tsx"],
       "rules": {
         "react/only-export-components": "off"
       }

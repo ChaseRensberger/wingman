@@ -38,11 +38,9 @@ ready
 [[ $(curl -sS -o /dev/null -w '%{http_code}' "$url/ready") == 401 ]]
 [[ $(curl -sS -o /dev/null -w '%{http_code}' -u smoke:smoke-password "$url/ready") == 200 ]]
 [[ $(curl -sS -o "$tmp/console.html" -w '%{http_code}' -u smoke:smoke-password "$url/console/") == 200 ]]
-grep -q '/console/assets/.*\.js' "$tmp/console.html"
-console=$(<"$tmp/console.html")
-[[ $console =~ src=\"/console/assets/([^\"]+\.js)\" ]]
-[[ $(curl -sS -o /dev/null -w '%{http_code}' -u smoke:smoke-password \
-  "$url/console/assets/${BASH_REMATCH[1]}") == 200 ]]
+grep -q '/console/start.js' "$tmp/console.html"
+curl -fsS --compressed -u smoke:smoke-password "$url/app/app_bg.wasm" -o "$tmp/app.wasm"
+[[ $(od -An -tx1 -N4 "$tmp/app.wasm" | tr -d ' ') == 0061736d ]]
 
 printf 'container mount\n' > "$tmp/test.txt"
 docker exec "$name" test -f /workspace/test.txt

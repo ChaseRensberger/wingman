@@ -21,7 +21,7 @@ import (
 )
 
 func TestCompactionUsageRequestPathsAndRestart(t *testing.T) {
-	for _, workflow := range []string{"production", "proxied-development", "vite-development"} {
+	for _, workflow := range []string{"production", "proxied-development"} {
 		t.Run(workflow, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
 			defer cancel()
@@ -88,9 +88,6 @@ func TestCompactionUsageRequestPathsAndRestart(t *testing.T) {
 				host := httptest.NewServer(server)
 				t.Cleanup(func() { host.Close(); _ = server.Close(context.Background()) })
 				target := host.URL
-				if workflow == "vite-development" {
-					target = recoveryViteProxy(t, host.URL)
-				}
 				request := func(method, path, body string, output any) {
 					t.Helper()
 					req, err := http.NewRequestWithContext(ctx, method, target+path, strings.NewReader(body))

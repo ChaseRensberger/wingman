@@ -628,7 +628,7 @@ func TestPluginPromptStorageUsesCanonicalProject(t *testing.T) {
 }
 
 func TestPluginParityRequestPaths(t *testing.T) {
-	for _, workflow := range []string{"production", "proxied-development", "vite-development"} {
+	for _, workflow := range []string{"production", "proxied-development"} {
 		t.Run(workflow, func(t *testing.T) {
 			frontend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { t.Errorf("API reached frontend: %s", r.URL.Path) }))
 			defer frontend.Close()
@@ -644,9 +644,6 @@ func TestPluginParityRequestPaths(t *testing.T) {
 			host := httptest.NewServer(s)
 			defer host.Close()
 			target := host.URL
-			if workflow == "vite-development" {
-				target = recoveryViteProxy(t, target)
-			}
 			request := func(method, path string, input, output any) {
 				t.Helper()
 				raw, err := json.Marshal(input)

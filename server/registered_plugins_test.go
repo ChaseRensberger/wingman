@@ -122,7 +122,7 @@ func TestRegisteredPluginsRequestPaths(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(local, "broken.plugin.json"), []byte(`{"id":"broken"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	for _, workflow := range []string{"production", "proxied-development", "vite-development"} {
+	for _, workflow := range []string{"production", "proxied-development"} {
 		t.Run(workflow, func(t *testing.T) {
 			providers, err := provider.NewRegistry(nil)
 			if err != nil {
@@ -182,9 +182,6 @@ func TestRegisteredPluginsRequestPaths(t *testing.T) {
 			host := httptest.NewServer(s)
 			defer host.Close()
 			target := host.URL
-			if workflow == "vite-development" {
-				target = recoveryViteProxy(t, host.URL)
-			}
 			request := func(method, path string, auth bool, want int, payload ...any) []byte {
 				t.Helper()
 				var input io.Reader
@@ -218,18 +215,11 @@ func TestRegisteredPluginsRequestPaths(t *testing.T) {
 				return body
 			}
 			unauthenticated := http.StatusUnauthorized
-			if workflow == "vite-development" {
-				unauthenticated = http.StatusOK
-			}
 			for _, path := range []string{"/plugins", "/rpc-plugins", "/rpc-plugins/packages", "/rpc-plugins/catalog"} {
 				request(http.MethodGet, path, false, unauthenticated)
 			}
 			for _, path := range []string{"/rpc-plugins/manage", "/rpc-plugins/trust", "/rpc-plugins/call"} {
-				want := http.StatusUnauthorized
-				if workflow == "vite-development" {
-					want = http.StatusBadRequest
-				}
-				request(http.MethodPost, path, false, want)
+				request(http.MethodPost, path, false, http.StatusUnauthorized)
 				request(http.MethodPost, path, true, http.StatusBadRequest)
 			}
 			request(http.MethodPost, "/rpc-plugins/reload", false, unauthenticated)

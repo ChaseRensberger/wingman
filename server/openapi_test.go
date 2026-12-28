@@ -142,7 +142,7 @@ func TestOpenAPIMatchesRegisteredAPIRoutes(t *testing.T) {
 
 	registered := map[string]bool{}
 	err = chi.Walk(s.router, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
-		if strings.HasPrefix(route, "/openapi") || strings.HasPrefix(route, "/console") {
+		if strings.HasPrefix(route, "/openapi") || strings.HasPrefix(route, "/console") || route == "/app" || route == "/app/*" {
 			return nil
 		}
 		registered[method+" "+route] = true

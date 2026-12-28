@@ -1,14 +1,19 @@
-FROM --platform=$BUILDPLATFORM oven/bun:1 AS console
-WORKDIR /src/web
-COPY web/ ./
-RUN bun install --frozen-lockfile && bun run build:console
+FROM --platform=$BUILDPLATFORM rust:1.99-bookworm AS rune
+WORKDIR /src
+RUN apt-get update && apt-get install -y --no-install-recommends python3
+RUN rustup target add wasm32-unknown-unknown
+COPY app/Cargo.lock app/Cargo.lock
+COPY scripts/install-wasm-bindgen.sh scripts/install-wasm-bindgen.sh
+RUN bash scripts/install-wasm-bindgen.sh
+COPY app/ app/
+RUN python3 app/web/build.py
 
 FROM --platform=$BUILDPLATFORM golang:1.25.3-bookworm AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-COPY --from=console /src/web/apps/console/dist ./web/apps/console/dist
+COPY --from=rune /src/app/web/dist ./app/web/dist
 ARG VERSION=dev
 ARG COMMIT=none
 ARG DATE=unknown

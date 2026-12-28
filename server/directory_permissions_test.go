@@ -104,7 +104,7 @@ func TestDirectoryApprovalSurvivesRestartAndStaysSessionScoped(t *testing.T) {
 }
 
 func TestDirectoryPermissionRequestPaths(t *testing.T) {
-	for _, workflow := range []string{"production", "proxied-development", "vite-development"} {
+	for _, workflow := range []string{"production", "proxied-development"} {
 		t.Run(workflow, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
 			defer cancel()
@@ -130,18 +130,13 @@ func TestDirectoryPermissionRequestPaths(t *testing.T) {
 			host := httptest.NewServer(server)
 			defer host.Close()
 			target := host.URL
-			if workflow == "vite-development" {
-				target = recoveryViteProxy(t, host.URL)
-			}
 			request := func(method, path, body string) *http.Response {
 				t.Helper()
 				req, err := http.NewRequestWithContext(ctx, method, target+path, strings.NewReader(body))
 				if err != nil {
 					t.Fatal(err)
 				}
-				if workflow != "vite-development" {
-					req.SetBasicAuth("test", "recovery-test-password")
-				}
+				req.SetBasicAuth("test", "recovery-test-password")
 				req.Header.Set("X-Wingman-Client", owner.ID)
 				req.Header.Set("Content-Type", "application/json")
 				response, err := http.DefaultClient.Do(req)

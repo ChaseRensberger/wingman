@@ -6,12 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
-	"path"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -36,7 +34,6 @@ import (
 	"github.com/chaserensberger/wingman/plugins/orientation"
 	"github.com/chaserensberger/wingman/question"
 	"github.com/chaserensberger/wingman/store"
-	consoleui "github.com/chaserensberger/wingman/web/apps/console"
 )
 
 type Server struct {
@@ -472,6 +469,8 @@ func (s *Server) allowedMethods(routePath string) []string {
 }
 
 func (s *Server) mountWebUI() {
+	s.router.Handle("/app", http.RedirectHandler("/app/", http.StatusTemporaryRedirect))
+	s.router.Handle("/app/*", http.HandlerFunc(serveApp))
 	if s.consoleDevURL != "" {
 		devURL, err := url.Parse(s.consoleDevURL)
 		if err != nil {
@@ -485,27 +484,8 @@ func (s *Server) mountWebUI() {
 		return
 	}
 
-	dist, err := fs.Sub(consoleui.Dist, consoleui.DistRoot)
-	if err != nil {
-		s.logger.Error("web UI unavailable", "error", err)
-		return
-	}
-	files := http.FileServer(http.FS(dist))
-	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		servePath := strings.TrimPrefix(r.URL.Path, "/console")
-		if servePath == "" || servePath == "/" {
-			servePath = "/"
-		}
-		name := strings.TrimPrefix(path.Clean(servePath), "/")
-		if stat, err := fs.Stat(dist, name); err != nil || stat.IsDir() {
-			servePath = "/"
-		}
-		r2 := r.Clone(r.Context())
-		r2.URL.Path = servePath
-		files.ServeHTTP(w, r2)
-	})
-	s.router.Handle("/console", handler)
-	s.router.Handle("/console/*", handler)
+	s.router.Handle("/console", http.RedirectHandler("/console/", http.StatusTemporaryRedirect))
+	s.router.Handle("/console/*", http.HandlerFunc(serveApp))
 }
 
 // Ephemeral reports whether the server was created with a nil store,
