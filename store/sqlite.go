@@ -1023,7 +1023,10 @@ func (s *SQLiteStore) ListSessions() ([]*Session, error) {
 // Wingman API client, newest first. Sessions with no client are excluded.
 func (s *SQLiteStore) ListSessionsByClient(clientID string) ([]*Session, error) {
 	rows, err := s.db.Query(`
-		SELECT id, title, work_dir, project_id, client_id, created_at, updated_at, aggregate_version FROM sessions WHERE client_id = ? ORDER BY created_at DESC
+		SELECT id, title, work_dir, project_id, client_id, created_at, updated_at, aggregate_version,
+			EXISTS(SELECT 1 FROM permission_requests WHERE session_id = sessions.id AND status = 'pending')
+			OR EXISTS(SELECT 1 FROM questions WHERE session_id = sessions.id AND status = 'pending')
+		FROM sessions WHERE client_id = ? ORDER BY created_at DESC
 	`, clientID)
 	if err != nil {
 		return nil, err
@@ -1036,7 +1039,7 @@ func (s *SQLiteStore) ListSessionsByClient(clientID string) ([]*Session, error) 
 		var workDir sql.NullString
 		var projectID sql.NullString
 		var cid sql.NullString
-		if err := rows.Scan(&sess.ID, &sess.Title, &workDir, &projectID, &cid, &sess.CreatedAt, &sess.UpdatedAt, &sess.AggregateVersion); err != nil {
+		if err := rows.Scan(&sess.ID, &sess.Title, &workDir, &projectID, &cid, &sess.CreatedAt, &sess.UpdatedAt, &sess.AggregateVersion, &sess.PendingInput); err != nil {
 			return nil, err
 		}
 		sess.WorkDir = workDir.String

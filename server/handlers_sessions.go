@@ -68,6 +68,7 @@ func (s *Server) handleCreateSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.changes.notify(sess.ClientID, "session.created", sess.ID)
 	writeJSON(w, http.StatusCreated, apiSession(sess))
 }
 
@@ -109,6 +110,7 @@ func (s *Server) handleListSessions(w http.ResponseWriter, r *http.Request) {
 	result := apiSessions(sessions)
 	for i := range result {
 		result[i].RunStatus = statuses[result[i].ID]
+		result[i].PendingInput = sessions[i].PendingInput
 	}
 	writeJSON(w, http.StatusOK, result)
 }
@@ -284,6 +286,7 @@ func (s *Server) handleRenameSession(w http.ResponseWriter, r *http.Request) {
 	if s.writeSessionCommandError(w, err) {
 		return
 	}
+	s.changes.notify(sess.ClientID, "session.updated", sess.ID)
 	writeJSON(w, http.StatusOK, apiSession(sess))
 }
 
@@ -330,6 +333,7 @@ func (s *Server) handleMoveSession(w http.ResponseWriter, r *http.Request) {
 	if s.writeSessionCommandError(w, err) {
 		return
 	}
+	s.changes.notify(sess.ClientID, "session.updated", sess.ID)
 	writeJSON(w, http.StatusOK, apiSession(sess))
 }
 
@@ -373,7 +377,8 @@ func (s *Server) handleDeleteSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := chi.URLParam(r, "id")
-	if _, ok := s.authorizeSessionForRequest(w, r, id); !ok {
+	sess, ok := s.authorizeSessionForRequest(w, r, id)
+	if !ok {
 		return
 	}
 	expectedVersion, err := strconv.ParseInt(r.URL.Query().Get("expected_version"), 10, 64)
@@ -385,6 +390,7 @@ func (s *Server) handleDeleteSession(w http.ResponseWriter, r *http.Request) {
 		s.writeSessionCommandError(w, err)
 		return
 	}
+	s.changes.notify(sess.ClientID, "session.deleted", id)
 	s.events.closeSession(id)
 	if err := s.runs.stopAndWait(r.Context(), id); err != nil {
 		s.logger.Warn("wait for purged session worker", "session_id", id, "error", err)

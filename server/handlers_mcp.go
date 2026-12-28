@@ -53,6 +53,7 @@ func (s *Server) handleConnectMCP(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
+	s.changes.shared("config.updated")
 	writeJSON(w, http.StatusOK, mcpResponse{Servers: scope.MCP().Status()})
 }
 
@@ -72,6 +73,7 @@ func (s *Server) handleDisconnectMCP(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusNotFound, err.Error())
 		return
 	}
+	s.changes.shared("config.updated")
 	writeJSON(w, http.StatusOK, mcpResponse{Servers: scope.MCP().Status()})
 }
 

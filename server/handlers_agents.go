@@ -51,6 +51,7 @@ func (s *Server) handleCreateAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.changes.shared("agent.updated")
 	writeJSON(w, http.StatusCreated, apiAgent(a))
 }
 
@@ -168,6 +169,7 @@ func (s *Server) handleUpdateAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.changes.shared("agent.updated")
 	writeJSON(w, http.StatusOK, apiAgent(a))
 }
 
@@ -203,5 +205,6 @@ func (s *Server) handleDeleteAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.changes.shared("agent.updated")
 	writeJSON(w, http.StatusOK, api.StatusResponse{Status: "deleted"})
 }

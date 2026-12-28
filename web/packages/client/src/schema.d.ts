@@ -178,6 +178,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream resource changes for the selected client
+         * @description Refresh snapshots after sync.ready on every connection. Events are live hints without replay. The id identifies the session for session, permission and question events, or the project for project events. Shared catalog changes omit id. Reconnect and refresh after disconnect or subscriber overflow.
+         */
+        get: operations["streamClientEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/filesystem/directories": {
         parameters: {
             query?: never;
@@ -1302,6 +1322,11 @@ export interface components {
             id: string;
             name: string;
         };
+        ClientEvent: {
+            id?: string;
+            /** @enum {string} */
+            type: "sync.ready" | "session.created" | "session.updated" | "session.deleted" | "session.status" | "permission.requested" | "permission.resolved" | "question.pending" | "question.resolved" | "project.created" | "project.updated" | "project.deleted" | "agent.updated" | "provider.updated" | "config.updated";
+        };
         Completion: {
             candidate_id: string;
             error?: string;
@@ -2280,6 +2305,7 @@ export interface components {
             client_id?: string;
             created_at: string;
             id: string;
+            pending_input?: boolean;
             project_id?: string;
             run_status?: string;
             title?: string;
@@ -2295,6 +2321,7 @@ export interface components {
             id: string;
             latest_model_call?: components["schemas"]["ModelCall"];
             notices: components["schemas"]["SessionEvent"][] | null;
+            pending_input?: boolean;
             project_id?: string;
             run_status?: string;
             title?: string;
@@ -3198,6 +3225,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DiagnosticsResponse"];
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    streamClientEvents: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client identity for resource attribution and scoping */
+                "X-Wingman-Client"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Client change stream */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ClientEvent"][];
                 };
             };
             /** @description Request failed */

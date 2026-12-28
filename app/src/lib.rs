@@ -24,7 +24,8 @@ pub fn run() {
         poll: Some(State::poll),
         min_size: Some((400., 420.)),
         ..AppSpec::new("Wingman", (1160., 780.), State::new, view::view)
-    });
+    })
+    .on_visibility(State::visibility);
     #[cfg(not(target_arch = "wasm32"))]
     let app = app.titlebar(rune::Titlebar::new(view::BAR_HEIGHT).own_frame(true));
     #[cfg(target_arch = "wasm32")]

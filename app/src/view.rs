@@ -192,12 +192,14 @@ fn sidebar(s: &State, narrow: bool) -> El {
             if s.id == session.id {
                 entry = entry.fill(c(INK).alpha(0.09));
             }
-            if matches!(
-                session.run_status.as_str(),
-                "running" | "queued" | "awaiting_input" | "awaiting_completion"
-            ) {
+            if session.pending_input
+                || matches!(
+                    session.run_status.as_str(),
+                    "running" | "queued" | "awaiting_input" | "awaiting_completion"
+                )
+            {
                 entry = entry.child(el().size(6., 6.).radius(3.).fill(c(
-                    if session.run_status == "awaiting_input" {
+                    if session.pending_input || session.run_status == "awaiting_input" {
                         0xffbe75
                     } else {
                         ACCENT
@@ -207,7 +209,7 @@ fn sidebar(s: &State, narrow: bool) -> El {
             list = list.child(entry.child(label(title.to_owned(), 13.5, INK).shrink().truncate()));
         }
     }
-    let connected = s.api.is_some() && !s.reconnecting;
+    let connected = s.api.is_some() && !s.reconnecting && !s.sync_offline;
     col()
         .w(if narrow { 300. } else { 254. })
         .h_full()
@@ -298,7 +300,7 @@ fn sidebar(s: &State, narrow: bool) -> El {
                         } else {
                             "Local daemon"
                         }
-                    } else if s.reconnecting || s.busy {
+                    } else if s.reconnecting || s.sync_offline || s.busy {
                         "Connecting…"
                     } else {
                         "Offline"
@@ -1396,7 +1398,7 @@ fn workspace(s: &State, width: f32, h: f32) -> El {
             );
         }
     }
-    if !s.error.is_empty() || s.reconnecting {
+    if !s.error.is_empty() || s.reconnecting || s.sync_offline {
         main = main.child(
             row()
                 .w(width)
@@ -1405,7 +1407,7 @@ fn workspace(s: &State, width: f32, h: f32) -> El {
                 .gap(8.)
                 .child(
                     label(
-                        if s.reconnecting {
+                        if s.reconnecting || s.sync_offline {
                             "Reconnecting…".to_owned()
                         } else {
                             s.error.clone()

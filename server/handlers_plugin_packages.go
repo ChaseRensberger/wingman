@@ -66,12 +66,14 @@ func (s *Server) handleManagePluginPackage(w http.ResponseWriter, r *http.Reques
 			s.writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
+		s.changes.shared("config.updated")
 		writeJSON(w, http.StatusOK, pluginPackageResponse{Status: "installed", Installation: &installation})
 	case "remove":
 		if err := s.pluginInstaller.Remove(r.Context(), input.Source); err != nil {
 			s.writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
+		s.changes.shared("config.updated")
 		writeJSON(w, http.StatusOK, pluginPackageResponse{Status: "removed"})
 	default:
 		s.writeError(w, http.StatusBadRequest, "operation must be install, update, or remove")
@@ -122,6 +124,7 @@ func (s *Server) handlePluginTrust(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	s.changes.shared("config.updated")
 	writeJSON(w, http.StatusOK, api.StatusResponse{Status: "saved"})
 }
 

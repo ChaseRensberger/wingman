@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use std::{collections::HashSet, sync::mpsc, time::Duration};
 pub mod session;
 pub mod settings;
+mod sync;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Menu {
@@ -28,8 +29,12 @@ enum Update {
     Scope(u64, Result<Scope>),
     Models(u64, Result<Vec<String>>),
     DraftError(bool),
-    RefreshSessions,
-    Sessions(u64, Result<Vec<Item>>),
+    Change(u64, Value),
+    Resumed(u64, Daemon),
+    Interrupted(u64, bool),
+    RetryRecent(u64),
+    Sessions(u64, String, Result<Vec<Item>>),
+    ProjectList(u64, Result<Value>),
     Projects(u64, u64, Result<Value>),
     Created(Result<String>),
     Sent(Result<Value>),
@@ -92,6 +97,10 @@ pub struct State {
     project_generation: u64,
     recent_generation: u64,
     recent_pending: bool,
+    recent_dirty: bool,
+    sync_generation: u64,
+    changes: Option<runtime::Task>,
+    pub sync_offline: bool,
     stale_snapshot: bool,
     pub loading_scope: bool,
     pub loading_models: bool,
@@ -160,6 +169,10 @@ impl State {
             project_generation: 0,
             recent_generation: 0,
             recent_pending: false,
+            recent_dirty: false,
+            sync_generation: 0,
+            changes: None,
+            sync_offline: false,
             stale_snapshot: false,
             loading_scope: false,
             loading_models: false,
@@ -200,16 +213,6 @@ impl State {
                 sender.send(Update::DraftError(failed))
             }));
         }
-        let sender = self.sender.clone();
-        runtime::spawn(async move {
-            loop {
-                runtime::sleep(Duration::from_secs(2)).await;
-                if sender.0.send(Update::RefreshSessions).is_err() {
-                    break;
-                }
-                (sender.1)();
-            }
-        });
         self.connect();
     }
 
@@ -445,6 +448,13 @@ impl State {
         }
         self.loading_scope = true;
         self.refresh();
+        self.start_feed();
+    }
+
+    fn start_feed(&mut self) {
+        if let Some(task) = self.feed.take() {
+            task.abort();
+        }
         let Some(api) = self.api.clone() else { return };
         let id = self.id.clone();
         let sender = self.sender.clone();
@@ -480,13 +490,18 @@ impl State {
     }
 
     fn recent(&mut self) {
+        if self.recent_pending {
+            self.recent_dirty = true;
+            return;
+        }
         if let Some(api) = self.api.clone() {
             self.recent_pending = true;
             self.recent_generation += 1;
             let revision = self.recent_generation;
             let sender = self.sender.clone();
+            let id = self.id.clone();
             runtime::spawn(async move {
-                sender.send(Update::Sessions(revision, api.sessions().await));
+                sender.send(Update::Sessions(revision, id, api.sessions().await));
             });
         }
     }
@@ -696,8 +711,10 @@ impl State {
                 let (api, catalog) = result?;
                 self.recent_generation += 1;
                 self.recent_pending = false;
+                self.recent_dirty = false;
                 self.api = Some(api);
                 self.catalog = catalog;
+                self.watch_changes();
                 #[cfg(target_arch = "wasm32")]
                 if self.browser_path.is_empty() {
                     self.route(&rune::web::current_url().unwrap_or_default(), tx);
@@ -722,11 +739,49 @@ impl State {
                 self.catalog.scope.models = result?;
             }
             Update::DraftError(failed) => self.draft_error = failed,
-            Update::RefreshSessions if !self.recent_pending => self.recent(),
-            Update::Sessions(g, result) if g == self.recent_generation => {
+            Update::Change(g, event) if g == self.sync_generation => self.change(event),
+            Update::Interrupted(g, legacy) if g == self.sync_generation => {
+                self.sync_offline = !legacy;
+                if legacy {
+                    self.recent();
+                }
+            }
+            Update::Resumed(g, api) if g == self.sync_generation => {
+                self.api = Some(api);
+                if !self.id.is_empty() {
+                    self.generation += 1;
+                    self.refreshing = false;
+                    self.dirty = false;
+                    self.stale_snapshot = false;
+                    self.live = false;
+                    self.start_feed();
+                }
+            }
+            Update::ProjectList(g, result) if g == self.project_generation => {
+                self.update_projects(serde_json::from_value(result?)?);
+            }
+            Update::RetryRecent(g) if g == self.recent_generation => self.recent(),
+            Update::Sessions(g, id, result) if g == self.recent_generation => {
                 self.recent_pending = false;
-                if let Ok(sessions) = result {
+                if std::mem::take(&mut self.recent_dirty) {
+                    self.recent();
+                } else if let Ok(sessions) = result {
                     self.catalog.sessions = sessions;
+                    if !id.is_empty()
+                        && self.id == id
+                        && !self.catalog.sessions.iter().any(|s| s.id == id)
+                    {
+                        if self.busy || self.settings.visible {
+                            self.retry_recent(g);
+                        } else {
+                            self.back.retain(|(key, _)| key != &id);
+                            self.forward.retain(|(key, _)| key != &id);
+                            self.load_session(String::new(), tx);
+                            self.error = "This session is no longer available.".into();
+                        }
+                    }
+                } else {
+                    self.retry_recent(g);
                 }
             }
             Update::Projects(revision, g, result) if revision == self.project_generation => {
@@ -908,6 +963,51 @@ mod tests {
     use super::*;
     use crate::client::Run;
     use crate::drafts::Draft;
+
+    #[test]
+    fn stale_sync_updates_cannot_replace_newer_state() -> Result<()> {
+        let mut state = State::with_drafts(Drafts::new());
+        let mut tx = Tx::default();
+        state.sync_generation = 2;
+        state.recent_generation = 3;
+        state.recent_pending = true;
+        state.apply(Update::Interrupted(1, false), &mut tx)?;
+        assert!(!state.sync_offline);
+        state.apply(
+            Update::Sessions(2, String::new(), Ok(vec![Item::default()])),
+            &mut tx,
+        )?;
+        assert!(state.catalog.sessions.is_empty());
+        assert!(state.recent_pending);
+        state.apply(
+            Update::Change(2, json!({"type":"session.created"})),
+            &mut tx,
+        )?;
+        assert!(state.recent_dirty);
+        state.apply(
+            Update::Sessions(3, String::new(), Ok(vec![Item::default()])),
+            &mut tx,
+        )?;
+        assert!(state.catalog.sessions.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn remote_deletion_keeps_local_drafts_and_clears_history() -> Result<()> {
+        let mut state = State::with_drafts(Drafts::new());
+        let mut tx = Tx::default();
+        state.input = TextEdit::new("unsent");
+        state.save();
+        state.open("removed".into(), &mut tx);
+        state.input = TextEdit::new("local");
+        state.save();
+        state.back.push(("removed".into(), String::new()));
+        state.apply(Update::Sessions(0, "removed".into(), Ok(vec![])), &mut tx)?;
+        assert_eq!(state.input.text, "unsent");
+        assert_eq!(state.drafts["removed"].text, "local");
+        assert!(!state.back.iter().any(|(id, _)| id == "removed"));
+        Ok(())
+    }
 
     #[test]
     fn history_restores_project_drafts_and_discards_forward_branch() {

@@ -126,6 +126,21 @@ func setOperationSecurity(op *huma.Operation) {
 	}
 }
 
+func (s *Server) registerClientEvents() {
+	op := &huma.Operation{
+		Method: http.MethodGet, Path: "/events", OperationID: "streamClientEvents",
+		Summary:     "Stream resource changes for the selected client",
+		Description: "Refresh snapshots after sync.ready on every connection. Events are live hints without replay. The id identifies the session for session, permission and question events, or the project for project events. Shared catalog changes omit id. Reconnect and refresh after disconnect or subscriber overflow.",
+		Parameters:  operationParameters("/events"),
+		Responses: map[string]*huma.Response{
+			"200":     streamResponse("Client change stream", &huma.Schema{Type: huma.TypeArray, Items: schemaFor(s.protocol, api.ClientEvent{})}),
+			"default": jsonResponse("Request failed", schemaFor(s.protocol, api.ErrorResponse{})),
+		},
+	}
+	setOperationSecurity(op)
+	s.registerOperation(op, s.handleClientEvents)
+}
+
 func (s *Server) registerSessionEvents() {
 	op := &huma.Operation{
 		Method:      http.MethodGet,

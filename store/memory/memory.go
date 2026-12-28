@@ -1108,10 +1108,23 @@ func (s *Store) ListSessionsByClient(clientID string) ([]*store.Session, error) 
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
+	pending := make(map[string]bool)
+	for _, req := range s.permissionRequests {
+		if req.Status == store.PermissionRequestStatusPending {
+			pending[req.SessionID] = true
+		}
+	}
+	for _, q := range s.questions {
+		if q.Status == "pending" {
+			pending[q.SessionID] = true
+		}
+	}
 	out := make([]*store.Session, 0)
 	for _, sess := range s.sessions {
 		if sess.ClientID == clientID {
-			out = append(out, copySession(sess))
+			row := copySession(sess)
+			row.PendingInput = pending[row.ID]
+			out = append(out, row)
 		}
 	}
 	sort.Slice(out, func(i, j int) bool {

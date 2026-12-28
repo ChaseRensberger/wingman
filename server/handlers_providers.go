@@ -197,6 +197,7 @@ func (s *Server) handleSetProvidersAuth(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	s.changes.shared("provider.updated")
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
@@ -229,6 +230,7 @@ func (s *Server) handleDeleteProviderAuth(w http.ResponseWriter, r *http.Request
 		s.writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	s.changes.shared("provider.updated")
 
 	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }

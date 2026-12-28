@@ -88,15 +88,16 @@ type UpdateProjectRequest struct {
 
 // Session is the summary returned by list, create, and metadata commands.
 type Session struct {
-	ID        string `json:"id"`
-	RunStatus string `json:"run_status,omitempty"`
-	Title     string `json:"title,omitempty"`
-	WorkDir   string `json:"work_dir,omitempty"`
-	ProjectID string `json:"project_id,omitempty"`
-	ClientID  string `json:"client_id,omitempty"`
-	CreatedAt string `json:"created_at"`
-	UpdatedAt string `json:"updated_at"`
-	Version   int64  `json:"version"`
+	ID           string `json:"id"`
+	RunStatus    string `json:"run_status,omitempty"`
+	PendingInput bool   `json:"pending_input,omitempty"`
+	Title        string `json:"title,omitempty"`
+	WorkDir      string `json:"work_dir,omitempty"`
+	ProjectID    string `json:"project_id,omitempty"`
+	ClientID     string `json:"client_id,omitempty"`
+	CreatedAt    string `json:"created_at"`
+	UpdatedAt    string `json:"updated_at"`
+	Version      int64  `json:"version"`
 }
 
 // SessionDetail adds transcript and latest model-call state to a session.

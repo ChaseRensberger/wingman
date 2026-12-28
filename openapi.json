@@ -640,6 +640,38 @@
         ],
         "type": "object"
       },
+      "ClientEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "sync.ready",
+              "session.created",
+              "session.updated",
+              "session.deleted",
+              "session.status",
+              "permission.requested",
+              "permission.resolved",
+              "question.pending",
+              "question.resolved",
+              "project.created",
+              "project.updated",
+              "project.deleted",
+              "agent.updated",
+              "provider.updated",
+              "config.updated"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object"
+      },
       "Completion": {
         "additionalProperties": false,
         "properties": {
@@ -4112,6 +4144,9 @@
           "id": {
             "type": "string"
           },
+          "pending_input": {
+            "type": "boolean"
+          },
           "project_id": {
             "type": "string"
           },
@@ -4172,6 +4207,9 @@
               "array",
               "null"
             ]
+          },
+          "pending_input": {
+            "type": "boolean"
           },
           "project_id": {
             "type": "string"
@@ -6267,6 +6305,53 @@
           }
         ],
         "summary": "Get bounded daemon operational diagnostics"
+      }
+    },
+    "/events": {
+      "get": {
+        "description": "Refresh snapshots after sync.ready on every connection. Events are live hints without replay. The id identifies the session for session, permission and question events, or the project for project events. Shared catalog changes omit id. Reconnect and refresh after disconnect or subscriber overflow.",
+        "operationId": "streamClientEvents",
+        "parameters": [
+          {
+            "description": "Client identity for resource attribution and scoping",
+            "in": "header",
+            "name": "X-Wingman-Client",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ClientEvent"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Client change stream"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request failed"
+          }
+        },
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "summary": "Stream resource changes for the selected client"
       }
     },
     "/filesystem/directories": {

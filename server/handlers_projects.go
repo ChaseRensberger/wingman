@@ -136,6 +136,7 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	s.changes.notify(project.ClientID, "project.created", project.ID)
 	writeJSON(w, http.StatusCreated, apiProject(project))
 }
 
@@ -210,6 +211,7 @@ func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	s.changes.notify(project.ClientID, "project.updated", project.ID)
 	writeJSON(w, http.StatusOK, apiProject(project))
 }
 
@@ -219,13 +221,15 @@ func (s *Server) handleDeleteProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	projectID := chi.URLParam(r, "id")
-	if _, ok := s.authorizeProjectForRequest(w, r, projectID); !ok {
+	project, ok := s.authorizeProjectForRequest(w, r, projectID)
+	if !ok {
 		return
 	}
 	if err := s.store.DeleteProject(projectID); err != nil {
 		s.writeError(w, http.StatusNotFound, err.Error())
 		return
 	}
+	s.changes.notify(project.ClientID, "project.deleted", projectID)
 	writeJSON(w, http.StatusOK, api.StatusResponse{Status: "deleted"})
 }
 

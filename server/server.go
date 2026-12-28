@@ -43,6 +43,7 @@ type Server struct {
 	runs                   *sessionRunManager
 	permissionRequests     *permissionRequestManager
 	events                 *sessionEventBroker
+	changes                clientEvents
 	consoleDevURL          string
 	logger                 *slog.Logger
 	logs                   *observability.LogBuffer
@@ -176,6 +177,7 @@ func New(cfg Config) *Server {
 		shutdownCancel:         cancel,
 	}
 	s.references = append([]orientation.Reference(nil), cfg.References...)
+	s.oauth.onAuthorized = func() { s.changes.shared("provider.updated") }
 	s.events.observe = func(event store.SessionEvent) {
 		if s.store == nil {
 			return
@@ -184,6 +186,7 @@ func New(cfg Config) *Server {
 		if err != nil {
 			return
 		}
+		s.changes.session(sess.ClientID, sess.ID, event.Type)
 		raw, err := json.Marshal(event)
 		if err == nil {
 			s.pluginEvents.publish(protocol.Event{Identity: protocol.Identity{ClientID: sess.ClientID, SessionID: sess.ID, WorkDir: sess.WorkDir}, Type: event.Type, Data: raw})
@@ -348,7 +351,7 @@ func shouldBypassTimeout(r *http.Request) bool {
 	if strings.HasPrefix(path, "/sessions/") && strings.Contains(path, "/events") {
 		return true
 	}
-	if path == "/run" {
+	if path == "/run" || path == "/events" {
 		return true
 	}
 	return false
@@ -430,6 +433,7 @@ func (s *Server) setupRoutes() {
 	s.registerJSON(http.MethodPost, "/sessions/{id}/rename", "renameSession", "Rename a session", api.RenameSessionRequest{}, http.StatusOK, api.Session{}, s.handleRenameSession)
 	s.registerJSON(http.MethodPost, "/sessions/{id}/move", "moveSession", "Move a session", api.MoveSessionRequest{}, http.StatusOK, api.Session{}, s.handleMoveSession)
 	s.registerJSONWithParameters(http.MethodDelete, "/sessions/{id}", "deleteSession", "Delete a session", nil, http.StatusOK, api.StatusResponse{}, []*huma.Param{{Name: "expected_version", In: "query", Required: true, Schema: &huma.Schema{Type: huma.TypeInteger, Format: "int64"}}}, s.handleDeleteSession)
+	s.registerClientEvents()
 	s.registerSessionEvents()
 	s.registerJSONWithParameters(http.MethodGet, "/sessions/{id}/events/history", "listSessionEvents", "List durable session events", nil, http.StatusOK, api.SessionEventPage{}, []*huma.Param{queryParameter("after", huma.TypeInteger, "Exclusive durable event cursor"), queryParameter("limit", huma.TypeInteger, "Maximum page size")}, s.handleSessionEventsHistory)
 	s.registerJSON(http.MethodPost, "/sessions/{id}/message", "messageSession", "Admit a session message", api.MessageSessionRequest{}, http.StatusAccepted, api.MessageSessionResponse{}, s.handleMessageSession)

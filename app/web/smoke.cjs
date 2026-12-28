@@ -42,7 +42,13 @@ async function smoke() {
     });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
+    let lists = 0;
+    page.on("request", request => {
+      if (request.url() === `${origin}/sessions` && request.method() === "GET") lists++;
+    });
+    const changes = page.waitForResponse(`${origin}/events`);
     await page.goto(`${origin}/app/`);
+    assert.equal((await changes).status(), 200);
     await page.waitForFunction(() => document.body.innerText.includes("Browser verification"));
     await page.mouse.click(470, 330);
     await page.keyboard.type("Saved in browser");
@@ -61,6 +67,42 @@ async function smoke() {
     });
     assert.equal(background.status, 201);
     await page.waitForFunction(() => document.body.innerText.includes("Created elsewhere"));
+    const idle = lists;
+    await delay(2500);
+    assert.equal(lists, idle, "idle client polled session list");
+    const remote = await background.json();
+    const rename = await fetch(`${origin}/sessions/${remote.id}/rename`, {
+      method: "POST", headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Renamed elsewhere", expected_version: remote.version }),
+    });
+    assert.equal(rename.status, 200);
+    await page.waitForFunction(() => document.body.innerText.includes("Renamed elsewhere"));
+    const recovery = await browser.newPage({
+      httpCredentials: { username: "wingman", password }, serviceWorkers: "block",
+    });
+    let attempts = 0;
+    let release;
+    const resume = new Promise(resolve => { release = resolve; });
+    await recovery.route(`${origin}/events`, async route => {
+      if (++attempts === 1) {
+        return route.fulfill({ contentType: "text/event-stream", body: 'data: {"type":"sync.ready"}\n\n' });
+      }
+      await resume;
+      return route.continue();
+    });
+    const retry = recovery.waitForRequest(r => r.url() === `${origin}/events` && attempts === 1);
+    await recovery.goto(`${origin}/app/sessions/${remote.id}`);
+    await retry;
+    await recovery.waitForFunction(() => document.body.innerText.includes("Renamed elsewhere"));
+    const removed = await fetch(`${origin}/sessions/${remote.id}?expected_version=${(await rename.json()).version}`, {
+      method: "DELETE", headers,
+    });
+    assert.equal(removed.status, 200);
+    await page.waitForFunction(() => !document.body.innerText.includes("Renamed elsewhere"));
+    release();
+    await recovery.waitForURL(`${origin}/app/`);
+    await recovery.waitForFunction(() => !document.body.innerText.includes("Renamed elsewhere"));
+    await recovery.close();
     for (const blocked of [false, true]) {
       const context = await browser.newContext({
         httpCredentials: { username: "wingman", password }, serviceWorkers: "block",

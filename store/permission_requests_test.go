@@ -29,8 +29,12 @@ func TestPermissionRequestLifecycleParity(t *testing.T) {
 	} {
 		t.Run(open.name, func(t *testing.T) {
 			ctx, data := context.Background(), open.open(t)
+			client, err := data.EnsureDefaultClient()
+			if err != nil {
+				t.Fatal(err)
+			}
 			for _, id := range []string{"ses_one", "ses_other"} {
-				if err := data.CreateSession(&store.Session{ID: id}); err != nil {
+				if err := data.CreateSession(&store.Session{ID: id, ClientID: client.ID}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -38,6 +42,19 @@ func TestPermissionRequestLifecycleParity(t *testing.T) {
 			if err != nil || !created.Changed || created.Event.Type != "session.permission.requested" || created.Event.Seq != 1 {
 				t.Fatalf("create = %#v, %v", created, err)
 			}
+			checkPending := func(pending bool) {
+				t.Helper()
+				rows, err := data.ListSessionsByClient(client.ID)
+				if err != nil || len(rows) != 2 {
+					t.Fatalf("sessions: %v, %v", rows, err)
+				}
+				for _, row := range rows {
+					if row.PendingInput != (pending && row.ID == "ses_one") {
+						t.Fatalf("unexpected pending input: %+v", row)
+					}
+				}
+			}
+			checkPending(true)
 			duplicate, err := data.CreatePermissionRequest(ctx, store.PermissionRequest{ID: "prq_always", SessionID: "ses_one", Action: "filesystem.write", Resources: []string{"a", "b"}})
 			if err != nil || duplicate.Changed || duplicate.Event.ID != "" || duplicate.Request.ID != created.Request.ID {
 				t.Fatalf("idempotent create = %#v, %v", duplicate, err)
@@ -52,6 +69,7 @@ func TestPermissionRequestLifecycleParity(t *testing.T) {
 			if err != nil || !resolved.Changed || resolved.Event.Type != "session.permission.resolved" || resolved.Event.Seq != 2 {
 				t.Fatalf("resolve = %#v, %v", resolved, err)
 			}
+			checkPending(false)
 			grants, err := data.ListPermissionGrants(ctx, "ses_one")
 			if err != nil || len(grants) != 2 {
 				t.Fatalf("grants = %#v, %v; want two", grants, err)

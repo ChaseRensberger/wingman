@@ -58,6 +58,7 @@ func (s *Server) handleReloadRPCPlugins(w http.ResponseWriter, r *http.Request) 
 			s.writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		s.changes.shared("config.updated")
 		s.handleListRPCPlugins(w, r)
 		return
 	}
@@ -75,6 +76,7 @@ func (s *Server) handleReloadRPCPlugins(w http.ResponseWriter, r *http.Request) 
 		s.writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	s.changes.shared("config.updated")
 	plugins, errs := scope.Plugins().Status()
 	writeJSON(w, http.StatusOK, rpcPluginsResponse{Plugins: plugins, Errors: errs})
 }

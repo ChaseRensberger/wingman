@@ -22,6 +22,7 @@ type Agent struct {
 }
 
 type Session struct {
+	PendingInput     bool   `json:"-"`
 	ID               string `json:"id"`
 	Title            string `json:"title,omitempty"`
 	WorkDir          string `json:"work_dir,omitempty"`

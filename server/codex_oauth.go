@@ -32,11 +32,12 @@ const (
 var errOAuthAttemptInactive = errors.New("OAuth attempt is no longer active")
 
 type oauthManager struct {
-	store      store.Store
-	root       context.Context
-	rootCancel context.CancelFunc
-	mu         sync.Mutex
-	attempts   map[string]*oauthAttempt
+	onAuthorized func()
+	store        store.Store
+	root         context.Context
+	rootCancel   context.CancelFunc
+	mu           sync.Mutex
+	attempts     map[string]*oauthAttempt
 
 	lifecycleMu sync.Mutex
 	closing     bool
@@ -384,6 +385,9 @@ func (m *oauthManager) complete(id string, credential store.AuthCredential) erro
 		return err
 	}
 	attempt.status = "completed"
+	if m.onAuthorized != nil {
+		m.onAuthorized()
+	}
 	attempt.cancel()
 	return nil
 }

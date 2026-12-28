@@ -45,6 +45,7 @@ pub struct Item {
     pub name: String,
     pub title: String,
     pub run_status: String,
+    pub pending_input: bool,
     pub model_ref: String,
     pub updated_at: String,
     pub tools: Vec<String>,
@@ -417,6 +418,29 @@ impl Daemon {
             .as_str()
             .context("Missing session ID")?
             .to_owned())
+    }
+
+    pub async fn changes(&self, mut emit: impl FnMut(Value)) -> Result<()> {
+        let request = self
+            .request(Method::GET, "/events")
+            .header("Accept", "text/event-stream")
+            .send();
+        let response = tokio::select! {
+            result = request => result?.error_for_status()?,
+            _ = crate::runtime::sleep(Duration::from_secs(20)) => bail!("Client stream timed out"),
+        };
+        let chunks =
+            futures_util::stream::unfold(response.bytes_stream(), |mut stream| async move {
+                tokio::select! {
+                    chunk = stream.next() => chunk.map(|data| (data, stream)),
+                    _ = crate::runtime::sleep(Duration::from_secs(45)) => None,
+                }
+            });
+        let mut events = Box::pin(chunks.eventsource());
+        while let Some(frame) = events.next().await {
+            emit(serde_json::from_str(&frame?.data)?);
+        }
+        bail!("Client stream disconnected")
     }
 
     pub async fn stream(

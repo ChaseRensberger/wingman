@@ -38,6 +38,63 @@ func (e AuthMethodKind) Valid() bool {
 	}
 }
 
+// Defines values for ClientEventType.
+const (
+	AgentUpdated        ClientEventType = "agent.updated"
+	ConfigUpdated       ClientEventType = "config.updated"
+	PermissionRequested ClientEventType = "permission.requested"
+	PermissionResolved  ClientEventType = "permission.resolved"
+	ProjectCreated      ClientEventType = "project.created"
+	ProjectDeleted      ClientEventType = "project.deleted"
+	ProjectUpdated      ClientEventType = "project.updated"
+	ProviderUpdated     ClientEventType = "provider.updated"
+	QuestionPending     ClientEventType = "question.pending"
+	QuestionResolved    ClientEventType = "question.resolved"
+	SessionCreated      ClientEventType = "session.created"
+	SessionDeleted      ClientEventType = "session.deleted"
+	SessionStatus       ClientEventType = "session.status"
+	SessionUpdated      ClientEventType = "session.updated"
+	SyncReady           ClientEventType = "sync.ready"
+)
+
+// Valid indicates whether the value is a known member of the ClientEventType enum.
+func (e ClientEventType) Valid() bool {
+	switch e {
+	case AgentUpdated:
+		return true
+	case ConfigUpdated:
+		return true
+	case PermissionRequested:
+		return true
+	case PermissionResolved:
+		return true
+	case ProjectCreated:
+		return true
+	case ProjectDeleted:
+		return true
+	case ProjectUpdated:
+		return true
+	case ProviderUpdated:
+		return true
+	case QuestionPending:
+		return true
+	case QuestionResolved:
+		return true
+	case SessionCreated:
+		return true
+	case SessionDeleted:
+		return true
+	case SessionStatus:
+		return true
+	case SessionUpdated:
+		return true
+	case SyncReady:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CompletionDecisionAction.
 const (
 	Accept   CompletionDecisionAction = "accept"
@@ -449,6 +506,15 @@ type Client struct {
 	Id        string `json:"id"`
 	Name      string `json:"name"`
 }
+
+// ClientEvent defines model for ClientEvent.
+type ClientEvent struct {
+	Id   *string         `json:"id,omitempty"`
+	Type ClientEventType `json:"type"`
+}
+
+// ClientEventType defines model for ClientEvent.Type.
+type ClientEventType string
 
 // Completion defines model for Completion.
 type Completion struct {
@@ -1472,15 +1538,16 @@ type RuntimeTrace struct {
 
 // Session defines model for Session.
 type Session struct {
-	ClientId  *string `json:"client_id,omitempty"`
-	CreatedAt string  `json:"created_at"`
-	Id        string  `json:"id"`
-	ProjectId *string `json:"project_id,omitempty"`
-	RunStatus *string `json:"run_status,omitempty"`
-	Title     *string `json:"title,omitempty"`
-	UpdatedAt string  `json:"updated_at"`
-	Version   int64   `json:"version"`
-	WorkDir   *string `json:"work_dir,omitempty"`
+	ClientId     *string `json:"client_id,omitempty"`
+	CreatedAt    string  `json:"created_at"`
+	Id           string  `json:"id"`
+	PendingInput *bool   `json:"pending_input,omitempty"`
+	ProjectId    *string `json:"project_id,omitempty"`
+	RunStatus    *string `json:"run_status,omitempty"`
+	Title        *string `json:"title,omitempty"`
+	UpdatedAt    string  `json:"updated_at"`
+	Version      int64   `json:"version"`
+	WorkDir      *string `json:"work_dir,omitempty"`
 }
 
 // SessionDetail defines model for SessionDetail.
@@ -1491,6 +1558,7 @@ type SessionDetail struct {
 	Id              string          `json:"id"`
 	LatestModelCall *ModelCall      `json:"latest_model_call,omitempty"`
 	Notices         *[]SessionEvent `json:"notices"`
+	PendingInput    *bool           `json:"pending_input,omitempty"`
 	ProjectId       *string         `json:"project_id,omitempty"`
 	RunStatus       *string         `json:"run_status,omitempty"`
 	Title           *string         `json:"title,omitempty"`
@@ -1854,6 +1922,12 @@ type GetClientParams struct {
 
 // GetDiagnosticsParams defines parameters for GetDiagnostics.
 type GetDiagnosticsParams struct {
+	// XWingmanClient Client identity for resource attribution and scoping
+	XWingmanClient *string `json:"X-Wingman-Client,omitempty"`
+}
+
+// StreamClientEventsParams defines parameters for StreamClientEvents.
+type StreamClientEventsParams struct {
 	// XWingmanClient Client identity for resource attribution and scoping
 	XWingmanClient *string `json:"X-Wingman-Client,omitempty"`
 }
@@ -2764,6 +2838,13 @@ type ClientInterface interface {
 	// Corresponds with GET /diagnostics (the `GetDiagnostics` operationId).
 	GetDiagnostics(ctx context.Context, params *GetDiagnosticsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// StreamClientEvents Stream resource changes for the selected client
+	//
+	// Refresh snapshots after sync.ready on every connection. Events are live hints without replay. The id identifies the session for session, permission and question events, or the project for project events. Shared catalog changes omit id. Reconnect and refresh after disconnect or subscriber overflow.
+	//
+	// Corresponds with GET /events (the `StreamClientEvents` operationId).
+	StreamClientEvents(ctx context.Context, params *StreamClientEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListDirectories List filesystem directories
 	//
 	// Corresponds with GET /filesystem/directories (the `ListDirectories` operationId).
@@ -3522,6 +3603,23 @@ func (c *GeneratedClient) GetClient(ctx context.Context, id string, params *GetC
 // Corresponds with GET /diagnostics (the `GetDiagnostics` operationId).
 func (c *GeneratedClient) GetDiagnostics(ctx context.Context, params *GetDiagnosticsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDiagnosticsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StreamClientEvents Stream resource changes for the selected client
+//
+// Refresh snapshots after sync.ready on every connection. Events are live hints without replay. The id identifies the session for session, permission and question events, or the project for project events. Shared catalog changes omit id. Reconnect and refresh after disconnect or subscriber overflow.
+//
+// Corresponds with GET /events (the `StreamClientEvents` operationId).
+func (c *GeneratedClient) StreamClientEvents(ctx context.Context, params *StreamClientEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStreamClientEventsRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -5622,6 +5720,48 @@ func NewGetDiagnosticsRequest(server string, params *GetDiagnosticsParams) (*htt
 	}
 
 	operationPath := fmt.Sprintf("/diagnostics")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XWingmanClient != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Wingman-Client", *params.XWingmanClient, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Wingman-Client", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewStreamClientEventsRequest constructs an http.Request for the StreamClientEvents method
+func NewStreamClientEventsRequest(server string, params *StreamClientEventsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/events")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -9368,6 +9508,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /diagnostics (the `GetDiagnostics` operationId).
 	GetDiagnosticsWithResponse(ctx context.Context, params *GetDiagnosticsParams, reqEditors ...RequestEditorFn) (*GetDiagnosticsHTTPResponse, error)
 
+	// StreamClientEventsWithResponse Stream resource changes for the selected client
+	//
+	// Refresh snapshots after sync.ready on every connection. Events are live hints without replay. The id identifies the session for session, permission and question events, or the project for project events. Shared catalog changes omit id. Reconnect and refresh after disconnect or subscriber overflow.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /events (the `StreamClientEvents` operationId).
+	StreamClientEventsWithResponse(ctx context.Context, params *StreamClientEventsParams, reqEditors ...RequestEditorFn) (*StreamClientEventsHTTPResponse, error)
+
 	// ListDirectoriesWithResponse List filesystem directories
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -10616,6 +10765,47 @@ func (r GetDiagnosticsHTTPResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetDiagnosticsHTTPResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StreamClientEventsHTTPResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorResponse
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r StreamClientEventsHTTPResponse) GetJSONDefault() *ErrorResponse {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r StreamClientEventsHTTPResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StreamClientEventsHTTPResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StreamClientEventsHTTPResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StreamClientEventsHTTPResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -13908,6 +14098,21 @@ func (c *ClientWithResponses) GetDiagnosticsWithResponse(ctx context.Context, pa
 	return ParseGetDiagnosticsHTTPResponse(rsp)
 }
 
+// StreamClientEventsWithResponse Stream resource changes for the selected client
+//
+// Refresh snapshots after sync.ready on every connection. Events are live hints without replay. The id identifies the session for session, permission and question events, or the project for project events. Shared catalog changes omit id. Reconnect and refresh after disconnect or subscriber overflow.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /events (the `StreamClientEvents` operationId).
+func (c *ClientWithResponses) StreamClientEventsWithResponse(ctx context.Context, params *StreamClientEventsParams, reqEditors ...RequestEditorFn) (*StreamClientEventsHTTPResponse, error) {
+	rsp, err := c.StreamClientEvents(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStreamClientEventsHTTPResponse(rsp)
+}
+
 // ListDirectoriesWithResponse List filesystem directories
 //
 // Returns a wrapper object for the known response body format(s).
@@ -15443,6 +15648,32 @@ func ParseGetDiagnosticsHTTPResponse(rsp *http.Response) (*GetDiagnosticsHTTPRes
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStreamClientEventsHTTPResponse parses an HTTP response from a StreamClientEventsWithResponse call
+func ParseStreamClientEventsHTTPResponse(rsp *http.Response) (*StreamClientEventsHTTPResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StreamClientEventsHTTPResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest ErrorResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {

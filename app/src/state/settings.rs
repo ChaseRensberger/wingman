@@ -120,6 +120,14 @@ pub struct Settings {
 }
 
 impl Settings {
+    pub(super) fn refreshable(&self) -> bool {
+        self.visible
+            && self.selected.is_none()
+            && !self.locked()
+            && matches!(self.pending, None | Some(Operation::List))
+            && !matches!(self.page, Page::Home | Page::Appearance)
+    }
+
     pub fn loading(&self) -> bool {
         self.pending.is_some()
     }
@@ -250,13 +258,19 @@ impl State {
             self.settings.light = self.preferences.light;
             self.settings.name = TextEdit::new(self.preferences.name.clone());
         } else if page != Page::Home {
-            let path = if page == Page::Projects {
-                self.api.as_ref().map_or(page.path(), Daemon::projects_path)
-            } else {
-                page.path()
-            };
-            self.settings_request(Operation::List, Method::GET, path.into(), None);
+            self.refresh_settings();
         }
+    }
+
+    pub(super) fn refresh_settings(&mut self) {
+        let page = self.settings.page;
+        let path = if page == Page::Projects {
+            self.api.as_ref().map_or(page.path(), Daemon::projects_path)
+        } else {
+            page.path()
+        };
+        self.settings.pending = None;
+        self.settings_request(Operation::List, Method::GET, path.into(), None);
     }
 
     fn settings_request(
